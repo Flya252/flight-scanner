@@ -1,5 +1,4 @@
 import type { NextRequest } from 'next/server';
-import { airportsOf } from '@/lib/airports';
 import { isIsoDate } from '@/lib/dates';
 import { bookingOptions, searchesLeft } from '@/lib/providers/serpapi';
 import { OutOfSearches } from '@/lib/google';
@@ -16,7 +15,7 @@ export async function POST(req: NextRequest) {
     if (!b.from || !b.to || !/^[A-Z,]{3,60}$/.test(b.from) || !/^[A-Z,]{3,60}$/.test(b.to)) throw new InputError('Bad airports.');
     if (!b.depart || !isIsoDate(b.depart)) throw new InputError('Bad date.');
     if ((await searchesLeft(key)) <= 0) throw new OutOfSearches();
-    const options = await bookingOptions(b.token, { origins: b.from.split(',').flatMap(airportsOf), destination: b.to.split(',').flatMap(airportsOf).join(','), departDate: b.depart }, key);
+    const options = await bookingOptions(b.token, { origins: b.from.split(','), destination: b.to, departDate: b.depart }, key);
     return Response.json({ options });
   } catch (e) {
     return errorResponse(e);

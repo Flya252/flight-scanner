@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import fixture from './__fixtures__/serp-flights.json';
-import { bookingOptions, buildExploreUrl, buildLiveUrl, exploreDestinations, liveCheck, searchesLeft } from './serpapi';
+import { bookingOptions, buildExploreUrl, googleFlightsLink, buildLiveUrl, exploreDestinations, liveCheck, searchesLeft } from './serpapi';
 import { ProviderError } from './errors';
 
 const fetchOf = (body: unknown, status = 200) =>
@@ -85,5 +85,13 @@ describe('serpapi explore', () => {
   });
   it('treats "no results" from Google as an empty list', async () => {
     expect(await liveCheck({ origins: ['BNE'], destination: 'SYD', departDate: '2027-01-10' }, 'k', fetchOf({ error: "Google Flights hasn't returned any results for this query." }))).toEqual([]);
+  });
+});
+
+
+describe('googleFlightsLink', () => {
+  it('asks Google for a one-way trip unless there is a return date', () => {
+    expect(decodeURIComponent(googleFlightsLink('SYD', 'MEL', '2027-02-01'))).toContain('One way flights from SYD to MEL on 2027-02-01');
+    expect(decodeURIComponent(googleFlightsLink('SYD', 'MEL', '2027-02-01', '2027-02-05'))).toContain('returning 2027-02-05');
   });
 });

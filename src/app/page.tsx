@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { AirportInput, EVERYWHERE } from '@/components/AirportInput';
 import { DateInput, ToggleField } from '@/components/DateInput';
 import { FareCard } from '@/components/FareCard';
+import { GroupedResults } from '@/components/GroupedResults';
 import { BookingSites, Itinerary } from '@/components/FlightDetails';
 import type { FareOption, PairError } from '@/lib/types';
 import type { Place } from '@/lib/airports';
@@ -57,7 +58,7 @@ function SearchPage() {
     return list.sort((a, b) => key(a) - key(b));
   }, [all, sort, maxStops, airline]);
 
-  const searched = { from: split(sp.get('from')), to: split(sp.get('to')), depart: sp.get('depart') ?? '', ret: sp.get('return') ?? undefined };
+  const searched = { from: split(sp.get('from')), to: split(sp.get('to')), depart: sp.get('depart') ?? '', ret: sp.get('return') ?? undefined, direct: sp.get('direct') === '1' };
 
   const cheapest = shown.length ? Math.min(...shown.map((f) => f.price)) : null;
   const hasQuery = !!(sp.get('from') && sp.get('to') && sp.get('depart'));
@@ -105,7 +106,7 @@ function SearchPage() {
         )}
 
         {data && everywhere && (
-          <p className="alert info"><Icon name="globe" size={16} />The cheapest flight Google found to each place on your date.</p>
+          <p className="alert info"><Icon name="globe" size={16} />The cheapest flight to each place on your date, by country and city. Open a city to see every flight.</p>
         )}
         {data && (
           <div className="toolbar">
@@ -129,14 +130,19 @@ function SearchPage() {
         )}
 
         {loading && !data && <Skeleton />}
-        <div className={`results${loading ? ' dim' : ''}`}>
-          {shown.map((f, i) => <FareCard key={f.id} f={f} places={data?.places ?? {}} best={sort === 'price' && i === 0 && shown.length > 1} dateNote={dateNote(f)}
-            details={f.source === 'live' ? (
-              <>
-                <Itinerary f={f} places={data?.places ?? {}} />
-                <BookingSites f={f} from={searched.from.join(',')} to={searched.to.join(',')} depart={searched.depart} />
-              </>
-            ) : undefined} />)}
+        <div className={loading ? 'dim' : ''}>
+          {data && (
+            <GroupedResults list={shown} places={data.places} everywhere={everywhere} directOnly={searched.direct}
+              render={(f, places) => (
+                <FareCard key={f.id} f={f} places={places} best={sort === 'price' && f.id === shown[0]?.id && shown.length > 1} dateNote={dateNote(f)}
+                  details={f.legs?.length || f.bookingToken ? (
+                    <>
+                      <Itinerary f={f} places={places} />
+                      <BookingSites f={f} />
+                    </>
+                  ) : undefined} />
+              )} />
+          )}
           {data && !shown.length && !loading && (
             <EmptyState title="Google Flights found nothing for this search">Try ± 1 day, more airports, or another date.</EmptyState>
           )}

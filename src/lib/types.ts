@@ -11,8 +11,10 @@ export type FareOption = {
   stops: number;
   durationMin?: number;
   bookingUrl: string;
-  /** Secondary link, e.g. Google Flights for live prices. */
   foundAt?: string;
+  /** Destination city and country when the airport isn't in our list (Google explore results). */
+  destCity?: string;
+  destCountry?: string;
   /** Live (Google Flights) extras. */
   airlineLogo?: string;
   legs?: Leg[];

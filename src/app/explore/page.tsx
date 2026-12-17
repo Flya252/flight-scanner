@@ -12,6 +12,8 @@ import { airlineName } from '@/lib/airlines';
 import { fmtDate, money, stopsLabel } from '@/lib/format';
 import { PageHero, Skeleton, EmptyState } from '@/components/PageHero';
 import { Icon } from '@/components/Icon';
+import { exploreAsks, MAX_EXPLORE_DAYS } from '@/lib/exploreWindow';
+import { todayIso } from '@/lib/dates';
 
 const TINTS = [
   ['#0ea5e9', '#2563eb'], ['#f97316', '#db2777'], ['#10b981', '#0891b2'], ['#8b5cf6', '#4f46e5'],
@@ -26,13 +28,14 @@ const tint = (code: string) => {
 
 type Dest = { destination: string; cheapest: FareOption; fareCount: number };
 type Resp = { destinations: Dest[]; errors: PairError[]; places: Record<string, Place> };
-const WINDOWS = [30, 60, 90] as const;
+const WINDOWS = [7, 30, 60, 90] as const;
 
 function ExplorePage() {
   const sp = useSearchParams();
   const router = useRouter();
   const [from, setFrom] = useState<string[]>(sp.get('from')?.split(',').filter(Boolean) ?? []);
   const [days, setDays] = useState<number>(Number(sp.get('days') ?? 30));
+  const [custom, setCustom] = useState(WINDOWS.includes(Number(sp.get('days') ?? 30) as never) ? '' : String(sp.get('days')));
   const [direct, setDirect] = useState(sp.get('direct') === '1');
   const [country, setCountry] = useState('');
   const [formError, setError] = useState<string | null>(null);
@@ -46,6 +49,8 @@ function ExplorePage() {
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!from.length) { setError('Add at least one From airport.'); return; }
+    if (!Number.isInteger(days) || days < 1 || days > MAX_EXPLORE_DAYS) { setError(`Pick between 1 and ${MAX_EXPLORE_DAYS} days.`); return; }
+    setError(null);
     const p = new URLSearchParams({ from: from.join(','), days: String(days) });
     if (direct) p.set('direct', '1');
     router.push(`/explore?${p}`);
@@ -65,9 +70,17 @@ function ExplorePage() {
               <span>Travel in the next</span>
               <div className="seg" role="group" aria-label="Time window">
                 {WINDOWS.map((w) => (
-                  <button type="button" key={w} className={days === w ? 'on' : ''} aria-pressed={days === w} onClick={() => setDays(w)}>{w} days</button>
+                  <button type="button" key={w} className={days === w && !custom ? 'on' : ''} aria-pressed={days === w && !custom} onClick={() => { setDays(w); setCustom(''); }}>{w} days</button>
                 ))}
+                <label className={`seg-custom${custom ? ' on' : ''}`}>
+                  <input type="number" inputMode="numeric" min={1} max={MAX_EXPLORE_DAYS} placeholder="Other" value={custom} aria-label="Number of days"
+                    onChange={(e) => { setCustom(e.target.value); if (e.target.value) setDays(Number(e.target.value)); }} />
+                  {custom && <span>days</span>}
+                </label>
               </div>
+              {from.length > 0 && days >= 1 && days <= MAX_EXPLORE_DAYS && (
+                <small className="muted field-hint">Uses {from.length * exploreAsks(days, todayIso()).length} of your free searches</small>
+              )}
             </div>
             <ToggleField label="Direct only" checked={direct} onChange={setDirect} />
             <div className="field form-submit">

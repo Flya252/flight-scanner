@@ -59,6 +59,12 @@ function toLeg(f: Seg): Leg {
   };
 }
 
+/** A Google Flights link for exactly this trip: one way unless there is a return date. */
+export function googleFlightsLink(from: string, to: string, depart: string, ret?: string) {
+  const q = ret ? `Flights from ${from} to ${to} on ${depart} returning ${ret}` : `One way flights from ${from} to ${to} on ${depart}`;
+  return `https://www.google.com/travel/flights?hl=en&gl=au&curr=AUD&q=${encodeURIComponent(q)}`;
+}
+
 export function buildLiveUrl(p: LiveParams, apiKey: string): string {
   const u = new URL(SEARCH);
   const q = u.searchParams;
@@ -88,7 +94,6 @@ export async function liveCheck(p: LiveParams, apiKey: string, fetchFn: typeof f
   };
   if (body.error && /hasn't returned any results/i.test(body.error)) return [];
   if (!res.ok || body.error) throw new ProviderError(`Google Flights search failed: ${body.error ?? `HTTP ${res.status}`}`);
-  const url = body.search_metadata?.google_flights_url ?? 'https://www.google.com/travel/flights';
   return [...(body.best_flights ?? []), ...(body.other_flights ?? [])]
     .filter((it) => it.flights?.length && typeof it.price === 'number')
     .map((it, i) => {
@@ -107,7 +112,7 @@ export async function liveCheck(p: LiveParams, apiKey: string, fetchFn: typeof f
         flightNumber: first.flight_number,
         stops: it.flights.length - 1,
         durationMin: it.total_duration,
-        bookingUrl: url,
+        bookingUrl: googleFlightsLink(first.departure_airport.id, last.arrival_airport.id, departAt.slice(0, 10), p.returnDate),
         airlineLogo: it.airline_logo ?? first.airline_logo,
         legs: it.flights.map(toLeg),
         layovers: (it.layovers ?? []).map((l): Layover => ({ airport: l.id, name: l.name, durationMin: l.duration, overnight: l.overnight })),

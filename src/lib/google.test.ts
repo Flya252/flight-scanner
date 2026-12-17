@@ -15,6 +15,13 @@ describe('searchFlights', () => {
     expect(r.map((f) => f.price)).toEqual([400, 500]);
   });
 
+  it('retries with just the main airport when a whole-city search finds nothing', async () => {
+    const { g, calls } = fakeGoogle({ flights: (p) => (p.destination === 'MEL' ? [fare('SYD', 'MEL', '2027-02-01', 99)] : []) });
+    const r = await searchFlights({ origins: ['SYD'], destinations: ['MEL'], departDate: '2027-02-01', today }, g);
+    expect(calls.flights.map((c) => c.destination)).toEqual(['AVV,MEB,MEL', 'MEL']);
+    expect(r.map((f) => f.price)).toEqual([99]);
+  });
+
   it('searches the day either side when flexible, skipping past days', async () => {
     const { g, calls } = fakeGoogle();
     await searchFlights({ origins: ['BNE'], destinations: ['SYD'], departDate: '2027-01-01', flexDays: 1, today }, g);
@@ -59,15 +66,25 @@ describe('exploreWindow', () => {
     expect(r.map((d) => d.destination)).toEqual(['SYD']);
   });
 
+  it('asks about each day for short windows, and each month for up to two months', async () => {
+    const a = fakeGoogle();
+    await exploreWindow({ origins: ['BNE'], days: 3, today }, a.g);
+    expect(a.calls.explore.map((c) => c.outboundDate)).toEqual(['2027-01-01', '2027-01-02', '2027-01-03']);
+    const b = fakeGoogle();
+    await exploreWindow({ origins: ['BNE'], days: 45, today }, b.g);
+    expect(b.calls.explore.map((c) => c.month)).toEqual([1, 2]);
+    await expect(exploreWindow({ origins: ['BNE'], days: 0, today }, b.g)).rejects.toBeInstanceOf(InputError);
+  });
+
   it('uses the next six months for 60 and 90 days', async () => {
     const { g, calls } = fakeGoogle();
     await exploreWindow({ origins: ['BNE'], days: 90, today }, g);
     expect(calls.explore[0].month).toBe(0);
   });
 
-  it('only allows 30, 60 or 90 days', async () => {
+  it('only allows 1 to 180 days', async () => {
     const { g } = fakeGoogle();
-    await expect(exploreWindow({ origins: ['BNE'], days: 45, today }, g)).rejects.toBeInstanceOf(InputError);
+    await expect(exploreWindow({ origins: ['BNE'], days: 181, today }, g)).rejects.toBeInstanceOf(InputError);
   });
 });
 

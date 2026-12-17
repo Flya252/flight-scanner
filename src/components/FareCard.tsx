@@ -4,6 +4,7 @@ import { airlineName } from '@/lib/airlines';
 import { fmtDate, fmtDuration, fmtTime, money, stopsLabel } from '@/lib/format';
 import { Icon } from './Icon';
 import { DetailsToggle } from './DetailsToggle';
+import { BookButton } from './BookButton';
 
 export function placeName(code: string, places: Record<string, Place>) {
   return places[code]?.city ?? code;
@@ -98,9 +99,7 @@ export function FareCard({
         </div>
         <div className="fare-actions">
           {extra}
-          <a className="book" href={f.bookingUrl} target="_blank" rel="noopener noreferrer">
-            Google Flights <Icon name="arrow" size={16} />
-          </a>
+          <BookButton f={f} />
         </div>
       </div>
       {details && <DetailsToggle>{details}</DetailsToggle>}

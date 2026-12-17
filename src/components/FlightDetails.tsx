@@ -2,7 +2,8 @@
 import { useState } from 'react';
 import type { BookingOption, FareOption } from '@/lib/types';
 import type { Place } from '@/lib/airports';
-import { fmtDate, fmtDuration, fmtTime, getJson, money } from '@/lib/format';
+import { fmtDate, fmtDuration, fmtTime, money } from '@/lib/format';
+import { loadBookingOptions } from './BookButton';
 import { Icon } from './Icon';
 
 /** Leg-by-leg itinerary with layovers, for live (Google Flights) fares. */
@@ -56,19 +57,14 @@ function BookLink({ o }: { o: BookingOption }) {
 }
 
 /** "See booking sites": loads every seller and its price for a live one-way fare (uses one live search). */
-export function BookingSites({ f, from, to, depart }: { f: FareOption; from: string; to: string; depart: string }) {
+export function BookingSites({ f }: { f: FareOption }) {
   const [state, setState] = useState<{ loading?: boolean; options?: BookingOption[]; error?: string }>({});
   if (!f.bookingToken) return null;
 
   const load = async () => {
     setState({ loading: true });
     try {
-      const r = await getJson<{ options: BookingOption[] }>('/api/booking', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ token: f.bookingToken, from, to, depart }),
-      });
-      setState({ options: r.options });
+      setState({ options: await loadBookingOptions(f) });
     } catch (e) {
       setState({ error: (e as Error).message });
     }

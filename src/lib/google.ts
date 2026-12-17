@@ -2,6 +2,8 @@ import { HUBS } from '@/data/hubs';
 import { airportsOf, distanceKm, getAirport, getCity } from './airports';
 import { addDays, daysBetween, isIsoDate } from './dates';
 import type { ExploreHit, ExploreParams, LiveParams } from './providers/serpapi';
+import { googleFlightsLink } from './providers/serpapi';
+import { exploreAsks, MAX_EXPLORE_DAYS } from './exploreWindow';
 import type { FareOption } from './types';
 import { InputError } from './types';
 
@@ -49,6 +51,23 @@ async function needSearches(g: Google) {
 }
 
 const expand = (codes: string[]) => [...new Set(codes.flatMap(airportsOf))].slice(0, MAX_PER_SIDE);
+/** The airports typed, with a city-only code (e.g. LON) narrowed to its first airport. */
+const main = (codes: string[]) => [...new Set(codes.map((c) => (getAirport(c) && !getAirport(c)!.name.startsWith('All airports') ? c.toUpperCase() : airportsOf(c)[0])))];
+
+/**
+ * Google returns nothing at all when one airport in a list is one it doesn't know (e.g. Melbourne's
+ * Essendon, MEB). So when a whole-city search comes back empty, try again with just the main airports.
+ */
+async function flightsForCities(g: Google, typedFrom: string[], typedTo: string[], q: Omit<LiveParams, 'origins' | 'destination'>) {
+  const origins = expand(typedFrom);
+  const dests = expand(typedTo).filter((d) => !origins.includes(d));
+  const found = await g.flights({ ...q, origins, destination: dests.join(',') });
+  if (found.length) return found;
+  const o2 = main(typedFrom);
+  const d2 = main(typedTo).filter((d) => !o2.includes(d));
+  if (!d2.length || (o2.join() === origins.join() && d2.join() === dests.join())) return found;
+  return g.flights({ ...q, origins: o2, destination: d2.join(',') });
+}
 
 function checkAirports(list: string[], side: string) {
   if (!list.length) throw new InputError(`Add at least one ${side} airport.`);
@@ -91,7 +110,7 @@ export async function searchFlights(p: FlightSearch, g: Google): Promise<FareOpt
     .map((s) => ({ d: addDays(p.departDate, s), r: p.returnDate ? addDays(p.returnDate, s) : undefined }))
     .filter(({ d }) => d >= p.today);
   const lists = await Promise.all(
-    days.map(({ d, r }) => g.flights({ origins, destination, departDate: d, returnDate: r, directOnly: p.directOnly })),
+    days.map(({ d, r }) => flightsForCities(g, p.origins, p.destinations, { departDate: d, returnDate: r, directOnly: p.directOnly })),
   );
   const seen = new Set<string>();
   return lists
@@ -113,7 +132,10 @@ function hitToFare(h: ExploreHit, origin: string): FareOption {
     airline: h.airline ?? '',
     stops: h.stops ?? 0,
     durationMin: h.durationMin,
-    bookingUrl: h.link ?? 'https://www.google.com/travel/explore',
+    bookingUrl: googleFlightsLink(origin, h.destination, h.departDate.slice(0, 10), h.returnDate?.slice(0, 10)),
+    airlineLogo: h.airlineCode ? `https://www.gstatic.com/flights/airline_logos/70px/${h.airlineCode}.png` : undefined,
+    destCity: h.city || undefined,
+    destCountry: h.country || undefined,
   };
 }
 
@@ -144,24 +166,22 @@ function cheapestPerDestination(fares: FareOption[], origins: string[], directOn
 }
 
 export const EXPLORE_WINDOWS = [30, 60, 90] as const;
-export type ExploreDays = (typeof EXPLORE_WINDOWS)[number];
 export type ExploreDestination = { destination: string; cheapest: FareOption; fareCount: number };
 
-/** Explore page: Google's cheapest one-way trips from each origin within the window. */
+/** Explore page: Google's cheapest one-way trips from each origin within the next `days` days (1-180). */
 export async function exploreWindow(
   p: { origins: string[]; days: number; today: string; directOnly?: boolean },
   g: Google,
 ): Promise<ExploreDestination[]> {
   checkAirports(p.origins, 'From');
-  if (!EXPLORE_WINDOWS.includes(p.days as ExploreDays)) throw new InputError('Explore window must be 30, 60 or 90 days.');
+  if (!Number.isInteger(p.days) || p.days < 1 || p.days > MAX_EXPLORE_DAYS) throw new InputError(`Pick between 1 and ${MAX_EXPLORE_DAYS} days.`);
   await needSearches(g);
   const end = addDays(p.today, p.days);
-  // 30 days: the month most of the window falls in. Longer: Google's "next six months".
-  const month = p.days === 30 ? Number(addDays(p.today, 15).slice(5, 7)) : 0;
+  const asks = exploreAsks(p.days, p.today);
   const lists = await Promise.all(
-    p.origins.map(async (o) => (await g.explore({ origin: airportsOf(o).join(','), month })).map((h) => hitToFare(h, o))),
+    p.origins.flatMap((o) => asks.map(async (a) => (await g.explore({ origin: airportsOf(o).join(','), ...a })).map((h) => hitToFare(h, o)))),
   );
-  const inWindow = lists.flat().filter((f) => f.departAt >= p.today && f.departAt <= end);
+  const inWindow = lists.flat().filter((f) => f.departAt.slice(0, 10) >= p.today && f.departAt.slice(0, 10) <= end);
   return cheapestPerDestination(inWindow, p.origins, p.directOnly).map((f) => ({ destination: f.destination, cheapest: f, fareCount: 1 }));
 }
 
@@ -224,7 +244,7 @@ export async function findStopovers(p: StopoverParams, g: Google): Promise<{ opt
   const top = [...bestPerHub].sort((a, b) => a[1].price - b[1].price).slice(0, STOPOVER_LIVE_CHECKS);
   const options = await Promise.all(
     top.map(async ([hub, h]) => {
-      const second = await g.flights({ origins: airportsOf(h.destination), destination: airportsOf(p.destination).join(','), departDate: leaveHub });
+      const second = await flightsForCities(g, [h.destination], [p.destination], { departDate: leaveHub });
       const leg2 = second[0] ? [...second].sort((a, b) => a.price - b.price)[0] : undefined;
       if (!leg2) return undefined;
       const leg1 = hitToFare(h, p.origin);
