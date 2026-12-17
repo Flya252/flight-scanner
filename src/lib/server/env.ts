@@ -37,16 +37,3 @@ export function getMarker(): string | undefined {
   const m = process.env.TRAVELPAYOUTS_MARKER?.trim();
   return m && /^[A-Za-z0-9_.-]+$/.test(m) ? m : undefined;
 }
-
-function intEnv(name: string, fallback: number): number {
-  const n = Number(process.env[name]);
-  return Number.isInteger(n) && n >= 0 ? n : fallback;
-}
-
-/** Fair-use limits for the shared live checks. */
-export function liveLimitConfig() {
-  return {
-    perVisitorDaily: intEnv('LIVE_CHECKS_PER_VISITOR_DAILY', 3),
-    dailyCap: intEnv('LIVE_CHECKS_DAILY_CAP', 8),
-  };
-}

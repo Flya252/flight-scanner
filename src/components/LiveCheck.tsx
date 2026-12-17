@@ -36,7 +36,7 @@ export function LiveCheckButton({
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const disabled = busy || quota.unavailable !== null || quota.left === null || quota.left <= 0;
-  const title = quota.unavailable ?? (quota.left === 0 ? 'No live checks left right now' : `${quota.left ?? '…'} live checks left today`);
+  const title = quota.unavailable ?? (quota.left === 0 ? 'No free live checks left this month' : `${quota.left ?? '…'} free live checks left this month`);
 
   const run = async () => {
     setBusy(true);
