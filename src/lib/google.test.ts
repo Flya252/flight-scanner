@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { cachedGoogle, exploreWindow, findStopovers, OutOfSearches, searchEverywhere, searchFlights } from './google';
+import { WORLD_AREAS, cachedGoogle, exploreWindow, findStopovers, OutOfSearches, searchEverywhere, searchFlights } from './google';
 import { InputError } from './types';
 import { fakeGoogle, fare, hit } from './testing';
 
@@ -46,9 +46,16 @@ describe('searchEverywhere', () => {
     const { g, calls } = fakeGoogle({
       explore: (p) => (p.origin === 'BNE' ? [hit('SYD', 120, '2027-02-01'), hit('MEL', 150, '2027-02-01')] : [hit('SYD', 90, '2027-02-01'), hit('BNE', 50, '2027-02-01')]),
     });
-    const r = await searchEverywhere({ origins: ['BNE', 'OOL'], departDate: '2027-02-01', today }, g);
+    const r = await searchEverywhere({ origins: ['BNE', 'OOL'], departDate: '2027-02-01', today, reach: 'near' }, g);
     expect(calls.explore.map((c) => [c.origin, c.outboundDate])).toEqual([['BNE', '2027-02-01'], ['OOL', '2027-02-01']]);
     expect(r.map((f) => [f.origin, f.destination, f.price])).toEqual([['OOL', 'SYD', 90], ['BNE', 'MEL', 150]]);
+  });
+
+  it('asks once more per world region for the whole world (the default)', async () => {
+    const { g, calls } = fakeGoogle({ explore: (p) => (p.area === '/m/02j9z' ? [hit('MAD', 900, '2027-02-01')] : [hit('SYD', 120, '2027-02-01')]) });
+    const r = await searchEverywhere({ origins: ['BNE'], departDate: '2027-02-01', today }, g);
+    expect(calls.explore.map((c) => c.area)).toEqual([undefined, ...WORLD_AREAS]);
+    expect(r.map((f) => f.destination)).toEqual(['SYD', 'MAD']);
   });
 
   it('drops trips with stops when direct only', async () => {

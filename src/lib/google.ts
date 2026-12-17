@@ -172,16 +172,30 @@ function hitToFare(h: ExploreHit, origin: string): FareOption {
   };
 }
 
-export type EverywhereSearch = { origins: string[]; departDate: string; returnDate?: string; directOnly?: boolean; today: string };
+export type EverywhereReach = 'near' | 'world';
+export type EverywhereSearch = { origins: string[]; departDate: string; returnDate?: string; directOnly?: boolean; today: string; reach?: EverywhereReach };
 
-/** To: Everywhere. One Google explore search per From airport; cheapest per destination. */
+/**
+ * Google's explore only lists places near the origin unless asked for a region, so "whole world"
+ * asks once more per region (Google region ids, tested Dec 2026; the Middle East comes with Asia).
+ */
+export const WORLD_AREAS = ['/m/0j0k', '/m/02j9z', '/m/059g4', '/m/06n3y', '/m/0dg3n1'] as const;
+/** Searches one Everywhere search asks for, per From airport (before retries). */
+export const everywhereSearches = (reach: EverywhereReach = 'world') => (reach === 'world' ? 1 + WORLD_AREAS.length : 1);
+
+/** To: Everywhere. Google explore per From airport (and per region for the whole world); cheapest per destination. */
 export async function searchEverywhere(p: EverywhereSearch, g: Google): Promise<FareOption[]> {
   checkAirports(p.origins, 'From');
   checkDates(p.departDate, p.returnDate, p.today);
   await needSearches(g);
+  const areas: (string | undefined)[] = p.reach === 'near' ? [undefined] : [undefined, ...WORLD_AREAS];
   const lists = await Promise.all(
-    p.origins.map(async (o) =>
-      (await g.explore({ origin: airportsOf(o).join(','), outboundDate: p.departDate, returnDate: p.returnDate })).map((h) => hitToFare(h, o)),
+    p.origins.flatMap((o) =>
+      areas.map(async (area) =>
+        (
+          await g.explore({ origin: airportsOf(o).join(','), outboundDate: p.departDate, returnDate: p.returnDate, ...(area ? { area, tries: 2 } : {}) })
+        ).map((h) => hitToFare(h, o)),
+      ),
     ),
   );
   return cheapestPerDestination(lists.flat(), p.origins, p.directOnly);

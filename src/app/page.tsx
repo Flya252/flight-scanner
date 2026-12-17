@@ -28,6 +28,7 @@ function SearchPage() {
   const [ret, setRet] = useState(sp.get('return') ?? '');
   const [flex, setFlex] = useState(Math.min(Number(sp.get('flex') ?? 0), 1));
   const [direct, setDirect] = useState(sp.get('direct') === '1');
+  const [reach, setReach] = useState<'world' | 'near'>(sp.get('reach') === 'near' ? 'near' : 'world');
 
   const [formError, setError] = useState<string | null>(null);
   const [sort, setSort] = useState<'price' | 'duration' | 'date'>('price');
@@ -47,6 +48,7 @@ function SearchPage() {
     const p = new URLSearchParams({ from: from.join(','), to: to.join(','), depart, flex: String(flex) });
     if (ret) p.set('return', ret);
     if (direct) p.set('direct', '1');
+    if (to[0] === EVERYWHERE && reach === 'near') p.set('reach', 'near');
     router.push(`/?${p}`);
   };
 
@@ -75,7 +77,7 @@ function SearchPage() {
 
   return (
     <>
-      <PageHero title="Where to next?" subtitle="Search several airports on each side at once, and see every fare side by side.">
+      <PageHero kicker="Live Google Flights prices" title="Where to next?" subtitle="Search several airports on each side at once, and see every fare side by side.">
         <form className="card search-card" onSubmit={submit}>
           <div className="form-grid two">
             <AirportInput label="From" value={from} onChange={setFrom} />
@@ -92,10 +94,19 @@ function SearchPage() {
             <ToggleField label="Direct only" checked={direct} onChange={setDirect} />
             <div className="field form-submit">
               <button className="primary" disabled={loading}>
-                <Icon name="search" size={18} />{loading ? 'Searching…' : 'Search'}
+                <Icon name="search" size={18} />{loading ? 'Searching…' : 'Search flights'}
               </button>
             </div>
           </div>
+          {to[0] === EVERYWHERE && (
+            <div className="reach">
+              <div className="seg depth" role="group" aria-label="How far to look">
+                <button type="button" className={reach === 'world' ? 'on' : ''} aria-pressed={reach === 'world'} onClick={() => setReach('world')}>Whole world <small>6 searches</small></button>
+                <button type="button" className={reach === 'near' ? 'on' : ''} aria-pressed={reach === 'near'} onClick={() => setReach('near')}>Nearby only <small>1 search</small></button>
+              </div>
+              <span className="muted small">{reach === 'world' ? 'Asks Google once for nearby places, then once each for Asia, Europe, North America, South America and Africa.' : 'Google only lists places near you, about 10 to 15 countries.'}</span>
+            </div>
+          )}
         </form>
       </PageHero>
 

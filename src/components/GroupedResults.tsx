@@ -146,17 +146,16 @@ function CountryGrid({ groups, places, directOnly, render }: {
             <button type="button" key={c.country} className="country-card" onClick={() => setOpen(c.country)}>
               <span className="country-img" style={{ background: tint(c.country) }}>
                 {img && <img src={img} alt="" loading="lazy" />}
-                <span className="country-tag"><Icon name="pin" size={12} />Cheapest: {best.city}</span>
               </span>
               <span className="country-info">
-                <span className="country-name">{c.country}</span>
-                <span className="country-row">
-                  <span className="muted">{best.f.assumedReturn ? 'Return flights from' : 'Flights from'}</span>
-                  <strong className="country-price">{money(c.cheapest)}</strong>
+                <span className="country-text">
+                  <span className="country-name">{c.country}</span>
+                  <span className="country-sub">Cheapest: {best.city} · {stopsText(best.f.stops)}</span>
+                  <span className="country-cities">{c.cities.length} {c.cities.length === 1 ? 'city' : 'cities'}</span>
                 </span>
-                <span className="country-row small">
-                  <span className={best.f.stops === 0 ? 'good' : 'muted'}>{stopsText(best.f.stops)}</span>
-                  <span className="muted">{c.cities.length} {c.cities.length === 1 ? 'city' : 'cities'}</span>
+                <span className="country-price-box">
+                  <span className="country-from">{best.f.assumedReturn ? 'Return from' : 'From'}</span>
+                  <strong className="country-price">{money(c.cheapest)}</strong>
                 </span>
               </span>
             </button>

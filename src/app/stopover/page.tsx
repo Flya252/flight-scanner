@@ -47,7 +47,7 @@ function StopoverPage() {
 
   return (
     <>
-      <PageHero title="Find a stopover" subtitle="Keep your travel dates and add a cheap few nights somewhere nice on the way.">
+      <PageHero kicker="Break up a long trip" title="Find a stopover" subtitle="Keep your travel dates and add a cheap few nights somewhere nice on the way.">
         <form className="card search-card" onSubmit={submit}>
           <div className="form-grid two">
             <AirportInput label="From" value={from} onChange={setFrom} max={1} />

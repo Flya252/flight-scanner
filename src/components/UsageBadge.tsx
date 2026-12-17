@@ -23,12 +23,10 @@ export function UsageBadge() {
     return () => { off = true; clearTimeout(t); window.removeEventListener('fs:searched', onBook); };
   }, [key]);
   if (!u) return null;
-  const pct = u.total ? Math.min(100, Math.round((u.used / u.total) * 100)) : 0;
   const low = u.left <= Math.max(10, u.total * 0.1);
   return (
     <div className={`usage${low ? ' low' : ''}`} title={`${u.used} of ${u.total} Google Flights searches used this month`}>
-      <span className="usage-text"><strong>{u.left}</strong> <span className="usage-of">/ {u.total} left</span></span>
-      <span className="usage-bar" aria-hidden="true"><span style={{ width: `${100 - pct}%` }} /></span>
+      <strong>{u.left}</strong> <span className="usage-of">of {u.total}</span> left
     </div>
   );
 }

@@ -1,8 +1,9 @@
-export function PageHero({ title, subtitle, children }: { title: string; subtitle: string; children: React.ReactNode }) {
+export function PageHero({ title, subtitle, kicker, children }: { title: string; subtitle: string; kicker?: string; children: React.ReactNode }) {
   return (
     <section className="hero">
-      <div className="hero-glow" aria-hidden="true" />
+      <div className="hero-photo" aria-hidden="true" />
       <div className="container hero-inner">
+        {kicker && <div className="hero-kicker">{kicker}</div>}
         <h1>{title}</h1>
         <p className="hero-sub">{subtitle}</p>
         {children}

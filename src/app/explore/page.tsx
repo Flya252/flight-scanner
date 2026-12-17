@@ -65,7 +65,7 @@ function ExplorePage() {
 
   return (
     <>
-      <PageHero title="Explore anywhere" subtitle="Every place you can fly from your airports, cheapest first.">
+      <PageHero kicker="Cheapest places to go" title="Explore anywhere" subtitle="Every place you can fly from your airports, cheapest first.">
         <form className="card search-card" onSubmit={submit}>
           <div className="form-grid explore">
             <AirportInput label="From" value={from} onChange={setFrom} />

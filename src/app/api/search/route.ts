@@ -20,7 +20,7 @@ export async function GET(req: NextRequest) {
     const g = getGoogle();
     const results =
       to.toLowerCase() === EVERYWHERE
-        ? await searchEverywhere(common, g)
+        ? await searchEverywhere({ ...common, reach: str(sp, 'reach', false) === 'near' ? 'near' : 'world' }, g)
         : await searchFlights({ ...common, destinations: parseAirportList(to), flexDays: Math.min(int(sp, 'flex', 0), 1) }, g);
     return Response.json({
       results,

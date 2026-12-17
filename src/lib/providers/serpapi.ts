@@ -167,6 +167,8 @@ export type ExploreParams = {
   returnDate?: string;
   /** How many times to ask when Google answers empty (default EXPLORE_ATTEMPTS). */
   tries?: number;
+  /** Google region id (kgmid) to search, e.g. /m/02j9z for Europe. Omit for Google's default: places near the origin. */
+  area?: string;
 };
 
 /** Days until the assumed return when explore is used for a one-way trip. */
@@ -201,6 +203,7 @@ export function buildExploreUrl(p: ExploreParams, apiKey: string): string {
   q.set('type', '1');
   q.set('outbound_date', p.outboundDate);
   q.set('return_date', p.returnDate ?? addDays(p.outboundDate, EXPLORE_ASSUMED_STAY));
+  if (p.area) q.set('arrival_area_id', p.area);
   q.set('currency', 'AUD');
   q.set('gl', 'au');
   q.set('hl', 'en');

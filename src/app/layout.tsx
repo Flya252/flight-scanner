@@ -1,12 +1,13 @@
 import type { Metadata } from 'next';
-import { Geist } from 'next/font/google';
+import { Inter, Manrope } from 'next/font/google';
 import { Nav } from '@/components/Nav';
 import { Logo } from '@/components/Logo';
 import './globals.css';
 
-const geist = Geist({ variable: '--font-geist-sans', subsets: ['latin'] });
+const inter = Inter({ variable: '--font-inter', subsets: ['latin'] });
+const manrope = Manrope({ variable: '--font-manrope', subsets: ['latin'], weight: ['600', '700', '800'] });
 
-export const viewport = { themeColor: '#0a1a3f' };
+export const viewport = { themeColor: '#0B1F3A' };
 
 export const metadata: Metadata = {
   title: 'Flight Scanner',
@@ -15,7 +16,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (
-    <html lang="en-AU" className={geist.variable}>
+    <html lang="en-AU" className={`${inter.variable} ${manrope.variable}`}>
       <body>
         <Nav />
         <main>{children}</main>

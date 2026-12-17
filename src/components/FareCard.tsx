@@ -90,10 +90,10 @@ export function FareCard({
 }) {
   return (
     <div className={`card fare${best ? ' best' : ''}`}>
-      {best && <span className="ribbon">Cheapest</span>}
       <FareSummary f={f} places={places} dateNote={dateNote} />
       <div className="fare-side">
         <div className="price-block">
+          {best && <span className="lowest">Lowest</span>}
           <div className="price">{money(f.price)}</div>
           {f.assumedReturn ? <span className="badge" title="Google only gives return prices for this view">Return trip price</span> : <SourceBadge />}
         </div>
