@@ -1,0 +1,51 @@
+import { describe, it, expect, vi } from 'vitest';
+import fixture from './__fixtures__/serp-flights.json';
+import { buildLiveUrl, liveCheck, searchesLeft } from './serpapi';
+import { ProviderError } from './errors';
+
+const fetchOf = (body: unknown, status = 200) =>
+  vi.fn(async () => new Response(JSON.stringify(body), { status })) as unknown as typeof fetch;
+
+describe('serpapi', () => {
+  it('builds a one-way AU request with several origins', () => {
+    const u = new URL(buildLiveUrl({ origins: ['BNE', 'OOL'], destination: 'SYD', departDate: '2027-01-10' }, 'k'));
+    expect(u.origin + u.pathname).toBe('https://serpapi.com/search.json');
+    const q = u.searchParams;
+    expect(q.get('engine')).toBe('google_flights');
+    expect(q.get('departure_id')).toBe('BNE,OOL');
+    expect(q.get('arrival_id')).toBe('SYD');
+    expect(q.get('type')).toBe('2');
+    expect(q.has('return_date')).toBe(false);
+    expect(q.get('currency')).toBe('AUD');
+    expect(q.get('gl')).toBe('au');
+  });
+
+  it('uses round trip when a return date is given', () => {
+    const u = new URL(
+      buildLiveUrl({ origins: ['BNE'], destination: 'SYD', departDate: '2027-01-10', returnDate: '2027-01-15' }, 'k'),
+    );
+    expect(u.searchParams.get('type')).toBe('1');
+    expect(u.searchParams.get('return_date')).toBe('2027-01-15');
+  });
+
+  it('maps best and other flights, skipping empty ones', async () => {
+    const fares = await liveCheck({ origins: ['BNE', 'OOL'], destination: 'SYD', departDate: '2027-01-10' }, 'k', fetchOf(fixture));
+    expect(fares).toHaveLength(2);
+    expect(fares[0]).toMatchObject({ source: 'live', origin: 'BNE', destination: 'SYD', price: 92, stops: 0, airline: 'Jetstar', flightNumber: 'JQ 811', durationMin: 95 });
+    expect(fares[0].departAt).toBe('2027-01-10T06:00');
+    expect(fares[0].bookingUrl).toContain('google.com/travel/flights');
+    expect(fares[1]).toMatchObject({ origin: 'OOL', destination: 'SYD', stops: 1, price: 180 });
+  });
+
+  it('reports errors', async () => {
+    await expect(
+      liveCheck({ origins: ['BNE'], destination: 'SYD', departDate: '2027-01-10' }, 'k', fetchOf({ error: 'Invalid API key' }, 401)),
+    ).rejects.toThrow(ProviderError);
+  });
+
+  it('reads searches left from the account endpoint', async () => {
+    const f = fetchOf({ plan_searches_left: 212, total_searches_left: 212 });
+    expect(await searchesLeft('k', f)).toBe(212);
+    expect(String((f as unknown as { mock: { calls: unknown[][] } }).mock.calls[0][0])).toContain('serpapi.com/account.json');
+  });
+});

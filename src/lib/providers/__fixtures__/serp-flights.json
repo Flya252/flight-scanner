@@ -1,0 +1,43 @@
+{
+  "search_metadata": { "status": "Success", "google_flights_url": "https://www.google.com/travel/flights?hl=en&gl=au&curr=AUD&tfs=abc" },
+  "best_flights": [
+    {
+      "flights": [
+        {
+          "departure_airport": { "name": "Brisbane Airport", "id": "BNE", "time": "2027-01-10 06:00" },
+          "arrival_airport": { "name": "Sydney Airport", "id": "SYD", "time": "2027-01-10 07:35" },
+          "duration": 95,
+          "airline": "Jetstar",
+          "flight_number": "JQ 811"
+        }
+      ],
+      "total_duration": 95,
+      "price": 92,
+      "type": "One way"
+    }
+  ],
+  "other_flights": [
+    {
+      "flights": [
+        {
+          "departure_airport": { "name": "Gold Coast Airport", "id": "OOL", "time": "2027-01-10 09:00" },
+          "arrival_airport": { "name": "Melbourne Airport", "id": "MEL", "time": "2027-01-10 11:00" },
+          "duration": 140,
+          "airline": "Virgin Australia",
+          "flight_number": "VA 1234"
+        },
+        {
+          "departure_airport": { "name": "Melbourne Airport", "id": "MEL", "time": "2027-01-10 13:00" },
+          "arrival_airport": { "name": "Sydney Airport", "id": "SYD", "time": "2027-01-10 14:30" },
+          "duration": 90,
+          "airline": "Virgin Australia",
+          "flight_number": "VA 856"
+        }
+      ],
+      "total_duration": 330,
+      "price": 180,
+      "type": "One way"
+    },
+    { "flights": [], "total_duration": 0, "type": "One way" }
+  ]
+}
