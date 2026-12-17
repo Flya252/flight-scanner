@@ -65,3 +65,15 @@ export function distanceKm(a: string, b: string): number | undefined {
     Math.sin(dLat / 2) ** 2 + Math.cos(A.lat * rad) * Math.cos(B.lat * rad) * Math.sin(dLon / 2) ** 2;
   return 2 * 6371 * Math.asin(Math.sqrt(h));
 }
+
+export type Place = { city: string; country: string; name: string };
+
+/** City/country lookup for a set of codes, for showing names in the UI. */
+export function placesFor(codes: Iterable<string>): Record<string, Place> {
+  const out: Record<string, Place> = {};
+  for (const c of codes) {
+    const a = getAirport(c);
+    if (a) out[c] = { city: a.city, country: a.country, name: a.name };
+  }
+  return out;
+}

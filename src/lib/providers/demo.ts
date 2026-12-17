@@ -1,0 +1,50 @@
+import { HUBS } from '@/data/hubs';
+import type { FareOption, FareProvider, FareQuery } from '../types';
+
+/** Deterministic made-up fares, used when DEMO_DATA=1 or no Travelpayouts token is set. */
+const DEMO_DESTS = ['SYD', 'MEL', 'ADL', 'PER', 'CNS', 'HBA', 'AKL', 'NAN', 'DPS', 'SIN', 'BKK', 'HKG', 'NRT', 'LAX', 'DXB', 'LHR', ...HUBS];
+const AIRLINES = ['QF', 'VA', 'JQ', 'SQ', 'EK', 'TG', 'NZ'];
+
+function hash(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
+
+function faresFor(origin: string, dest: string, month: string): FareOption[] {
+  const out: FareOption[] = [];
+  const base = 60 + (hash(origin + dest) % 900);
+  for (let day = 1; day <= 28; day += 1 + (hash(origin + dest + month) % 3)) {
+    const h = hash(`${origin}${dest}${month}${day}`);
+    const date = `${month}-${String(day).padStart(2, '0')}`;
+    const airline = AIRLINES[h % AIRLINES.length];
+    out.push({
+      id: `demo|${origin}|${dest}|${date}|${airline}`,
+      source: 'cached',
+      origin,
+      destination: dest,
+      departAt: `${date}T${String(6 + (h % 14)).padStart(2, '0')}:00:00+10:00`,
+      price: Math.round(base * (0.8 + (h % 50) / 100)),
+      airline,
+      flightNumber: String(100 + (h % 900)),
+      stops: h % 3 === 0 ? 1 : 0,
+      durationMin: 90 + (hash(origin + dest) % 1200),
+      bookingUrl: 'https://www.aviasales.com/',
+    });
+  }
+  return out;
+}
+
+export const demoProvider: FareProvider = {
+  async pricesForDates(q: FareQuery) {
+    const month = q.departMonthOrDate.slice(0, 7);
+    const dests = q.destination ? [q.destination] : DEMO_DESTS.filter((d) => d !== q.origin);
+    let fares = dests.flatMap((d) => faresFor(q.origin, d, month));
+    if (!q.destination) {
+      // origin-only queries return a few fares per destination, like the real API
+      fares = fares.filter((f) => hash(f.id) % 4 === 0);
+    }
+    if (q.direct) fares = fares.filter((f) => f.stops === 0);
+    return fares.sort((a, b) => a.price - b.price).slice(0, q.limit ?? 100);
+  },
+};
