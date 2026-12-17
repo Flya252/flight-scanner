@@ -26,7 +26,7 @@ function flightNo(f: FareOption) {
   return /\s/.test(f.flightNumber) ? f.flightNumber : `${f.airline}${f.flightNumber}`;
 }
 
-export function FareSummary({ f, places }: { f: FareOption; places: Record<string, Place> }) {
+export function FareSummary({ f, places, dateNote }: { f: FareOption; places: Record<string, Place>; dateNote?: string }) {
   const time = fmtTime(f.departAt);
   const dur = fmtDuration(f.durationMin);
   return (
@@ -60,6 +60,7 @@ export function FareSummary({ f, places }: { f: FareOption; places: Record<strin
           {time ? `, ${time}` : ''}
           {f.returnAt ? ` · back ${fmtDate(f.returnAt)}` : ''}
         </span>
+        {dateNote && <span className="date-note">{dateNote}</span>}
       </div>
     </div>
   );
@@ -78,16 +79,18 @@ export function FareCard({
   places,
   extra,
   best,
+  dateNote,
 }: {
   f: FareOption;
   places: Record<string, Place>;
   extra?: React.ReactNode;
   best?: boolean;
+  dateNote?: string;
 }) {
   return (
     <div className={`card fare${best ? ' best' : ''}`}>
       {best && <span className="ribbon">Cheapest</span>}
-      <FareSummary f={f} places={places} />
+      <FareSummary f={f} places={places} dateNote={dateNote} />
       <div className="fare-side">
         <div className="price-block">
           <div className="price">{money(f.price)}</div>

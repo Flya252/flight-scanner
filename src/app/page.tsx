@@ -1,8 +1,10 @@
 'use client';
+import { RememberedSearch } from '@/components/RememberedSearch';
 import { useQuery } from '@/lib/useQuery';
-import { Suspense, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AirportInput, EVERYWHERE } from '@/components/AirportInput';
+import { DateInput, ToggleField } from '@/components/DateInput';
 import { FareCard } from '@/components/FareCard';
 import { LiveCheckButton, useLiveQuota } from '@/components/LiveCheck';
 import type { FareOption, PairError } from '@/lib/types';
@@ -19,7 +21,7 @@ const split = (s: string | null) => (s ? s.split(',').filter(Boolean) : []);
 function SearchPage() {
   const sp = useSearchParams();
   const router = useRouter();
-  const [from, setFrom] = useState<string[]>(split(sp.get('from')).length ? split(sp.get('from')) : ['BNE']);
+  const [from, setFrom] = useState<string[]>(split(sp.get('from')).length ? split(sp.get('from')) : []);
   const [to, setTo] = useState<string[]>(split(sp.get('to')));
   const [depart, setDepart] = useState(sp.get('depart') ?? plusDays(14));
   const [ret, setRet] = useState(sp.get('return') ?? '');
@@ -42,6 +44,7 @@ function SearchPage() {
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!from.length || !to.length) { setError('Add at least one From and one To airport.'); return; }
+    if (!depart) { setError('Pick a departure date.'); return; }
     const p = new URLSearchParams({ from: from.join(','), to: to.join(','), depart, flex: String(flex) });
     if (ret) p.set('return', ret);
     if (direct) p.set('direct', '1');
@@ -64,6 +67,15 @@ function SearchPage() {
   const cheapest = shown.length ? Math.min(...shown.map((f) => f.price)) : null;
   const hasQuery = !!(sp.get('from') && sp.get('to') && sp.get('depart'));
   const everywhere = searched.to[0] === EVERYWHERE;
+  const searchedFlex = Number(sp.get('flex') ?? 0);
+  /** For Everywhere, say when a fare is outside the chosen dates (we look up to a week either side). */
+  const dateNote = (f: FareOption) => {
+    if (!everywhere || !searched.depart) return undefined;
+    const diff = Math.round((Date.parse(f.departAt.slice(0, 10)) - Date.parse(searched.depart)) / 86_400_000);
+    if (Math.abs(diff) <= searchedFlex) return undefined;
+    const n = Math.abs(diff);
+    return `${n} day${n === 1 ? '' : 's'} ${diff > 0 ? 'later' : 'earlier'}`;
+  };
 
   return (
     <>
@@ -73,18 +85,18 @@ function SearchPage() {
             <AirportInput label="From" value={from} onChange={setFrom} />
             <AirportInput label="To" value={to} onChange={setTo} placeholder="City, code or Everywhere" allowEverywhere />
           </div>
-          <div className="form-grid four">
-            <label className="field"><span>Depart</span><input type="date" value={depart} onChange={(e) => setDepart(e.target.value)} required /></label>
-            <label className="field"><span>Return <em>optional</em></span><input type="date" value={ret} min={depart} onChange={(e) => setRet(e.target.value)} /></label>
+          <div className="form-grid five">
+            <DateInput label="Depart" value={depart} onChange={(v) => { setDepart(v); if (ret && ret < v) setRet(''); }} />
+            <DateInput label={<>Return <em>optional</em></>} value={ret} min={depart} onChange={setRet} optional placeholder="One way" rangeStart={depart} />
             <label className="field"><span>Flexible</span>
               <select value={flex} onChange={(e) => setFlex(Number(e.target.value))}>
                 <option value={0}>Exact dates</option><option value={1}>± 1 day</option><option value={2}>± 2 days</option><option value={3}>± 3 days</option>
               </select>
             </label>
+            <ToggleField label="Direct only" checked={direct} onChange={setDirect} />
             <div className="field form-submit">
-              <label className="check"><input type="checkbox" checked={direct} onChange={(e) => setDirect(e.target.checked)} /> Direct only</label>
               <button className="primary" disabled={loading}>
-                <Icon name="search" size={18} />{loading ? 'Searching…' : 'Search flights'}
+                <Icon name="search" size={18} />{loading ? 'Searching…' : 'Search'}
               </button>
             </div>
           </div>
@@ -99,7 +111,7 @@ function SearchPage() {
         )}
 
         {data && everywhere && (
-          <p className="alert info"><Icon name="globe" size={16} />Showing the cheapest flight to each place we found for your dates.</p>
+          <p className="alert info"><Icon name="globe" size={16} />Showing the cheapest flight to each place. Where there&apos;s nothing on your dates, we show the closest day within a week.</p>
         )}
         {data && (
           <div className="toolbar">
@@ -128,7 +140,7 @@ function SearchPage() {
 
         {loading && !data && <Skeleton />}
         <div className={`results${loading ? ' dim' : ''}`}>
-          {shown.map((f, i) => <FareCard key={f.id} f={f} places={data?.places ?? {}} best={sort === 'price' && i === 0 && shown.length > 1} />)}
+          {shown.map((f, i) => <FareCard key={f.id} f={f} places={data?.places ?? {}} best={sort === 'price' && i === 0 && shown.length > 1} dateNote={dateNote(f)} />)}
           {data && !shown.length && !loading && (
             <EmptyState title="No recent prices for this search">Try flexible dates, more airports, or a live price check.</EmptyState>
           )}
@@ -159,5 +171,5 @@ function SearchPage() {
 }
 
 export default function Page() {
-  return <Suspense><SearchPage /></Suspense>;
+  return <RememberedSearch><SearchPage /></RememberedSearch>;
 }

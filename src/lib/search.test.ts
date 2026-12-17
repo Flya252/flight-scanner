@@ -90,11 +90,23 @@ describe('searchEverywhere', () => {
     expect(calls.every((c) => c.destination === undefined)).toBe(true);
   });
 
-  it('uses whole months when flexible and filters to the window', async () => {
+  it('looks up whole months around the date and ignores fares more than a week away', async () => {
     const { p, calls } = fakeProvider(fares);
-    const r = await searchEverywhere({ origins: ['BNE'], departDate: '2027-01-30', flexDays: 3 }, p);
+    const r = await searchEverywhere({ origins: ['BNE'], departDate: '2027-01-30' }, p);
     expect(calls.map((c) => c.departMonthOrDate)).toEqual(['2027-01', '2027-02']);
     expect(r.results).toEqual([]);
+  });
+
+  it('prefers a fare inside the window, else the nearest date within a week', async () => {
+    const { p } = fakeProvider([
+      fare('MAD', 'FCO', '2027-01-10', 26),
+      fare('MAD', 'LIS', '2027-01-13', 40),
+      fare('MAD', 'LIS', '2027-01-15', 20),
+      fare('MAD', 'CDG', '2027-01-11', 90),
+      fare('MAD', 'CDG', '2027-01-16', 30),
+    ]);
+    const r = await searchEverywhere({ origins: ['MAD'], departDate: '2027-01-10' }, p);
+    expect(r.results.map((f) => [f.destination, f.price])).toEqual([['FCO', 26], ['LIS', 40], ['CDG', 90]]);
   });
 
   it('rejects bad dates', async () => {

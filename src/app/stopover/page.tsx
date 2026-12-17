@@ -1,8 +1,10 @@
 'use client';
+import { RememberedSearch } from '@/components/RememberedSearch';
 import { useQuery } from '@/lib/useQuery';
-import { Suspense, useState } from 'react';
+import { useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AirportInput } from '@/components/AirportInput';
+import { DateInput } from '@/components/DateInput';
 import { FareSummary, SourceBadge } from '@/components/FareCard';
 import type { FareOption, PairError } from '@/lib/types';
 import type { Place } from '@/lib/airports';
@@ -16,7 +18,7 @@ type Resp = { options: Option[]; hubsSearched: string[]; errors: PairError[]; pl
 function StopoverPage() {
   const sp = useSearchParams();
   const router = useRouter();
-  const [from, setFrom] = useState<string[]>(sp.get('from') ? [sp.get('from')!] : ['BNE']);
+  const [from, setFrom] = useState<string[]>(sp.get('from') ? [sp.get('from')!] : []);
   const [to, setTo] = useState<string[]>(sp.get('to') ? [sp.get('to')!] : []);
   const [depart, setDepart] = useState(sp.get('depart') ?? plusDays(30));
   const [arriveBy, setArriveBy] = useState(sp.get('arriveBy') ?? plusDays(40));
@@ -26,7 +28,7 @@ function StopoverPage() {
   const [formError, setError] = useState<string | null>(null);
 
   const query = sp.toString();
-  const q = useQuery<Resp>(sp.get('from') && sp.get('to') ? `/api/stopover?${query}` : null);
+  const q = useQuery<Resp>(sp.get('from') && sp.get('to') && sp.get('depart') && sp.get('arriveBy') ? `/api/stopover?${query}` : null);
   const data = q.data ?? null;
   const loading = q.loading;
   const error = formError ?? q.error ?? null;
@@ -34,6 +36,7 @@ function StopoverPage() {
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     if (from.length !== 1 || to.length !== 1) { setError('Pick one From and one To airport.'); return; }
+    if (!depart || !arriveBy) { setError('Pick your leave and arrive-by dates.'); return; }
     const p = new URLSearchParams({
       from: from[0], to: to[0], depart, arriveBy, flex: String(flex), minNights: String(minNights), maxNights: String(maxNights),
     });
@@ -52,8 +55,8 @@ function StopoverPage() {
             <AirportInput label="To" value={to} onChange={setTo} max={1} placeholder="City or code, e.g. LHR" />
           </div>
           <div className="form-grid four">
-            <label className="field"><span>Leave</span><input type="date" value={depart} onChange={(e) => setDepart(e.target.value)} required /></label>
-            <label className="field"><span>Arrive by</span><input type="date" value={arriveBy} min={depart} onChange={(e) => setArriveBy(e.target.value)} required /></label>
+            <DateInput label="Leave" value={depart} onChange={(v) => { setDepart(v); if (arriveBy < v) setArriveBy(''); }} />
+            <DateInput label="Arrive by" value={arriveBy} min={depart} onChange={setArriveBy} rangeStart={depart} />
             <label className="field"><span>Flexible</span>
               <select value={flex} onChange={(e) => setFlex(Number(e.target.value))}>
                 {[0, 1, 2, 3, 5, 7].map((n) => <option key={n} value={n}>{n ? `± ${n} days` : 'Exact dates'}</option>)}
@@ -135,5 +138,5 @@ function StopoverPage() {
 }
 
 export default function Page() {
-  return <Suspense><StopoverPage /></Suspense>;
+  return <RememberedSearch><StopoverPage /></RememberedSearch>;
 }

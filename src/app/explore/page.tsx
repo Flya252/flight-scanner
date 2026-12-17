@@ -1,9 +1,11 @@
 'use client';
+import { RememberedSearch } from '@/components/RememberedSearch';
 import { useQuery } from '@/lib/useQuery';
-import { Suspense, useState } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AirportInput } from '@/components/AirportInput';
+import { ToggleField } from '@/components/DateInput';
 import type { FareOption, PairError } from '@/lib/types';
 import type { Place } from '@/lib/airports';
 import { airlineName } from '@/lib/airlines';
@@ -29,7 +31,7 @@ const WINDOWS = [30, 60, 90] as const;
 function ExplorePage() {
   const sp = useSearchParams();
   const router = useRouter();
-  const [from, setFrom] = useState<string[]>(sp.get('from')?.split(',').filter(Boolean) ?? ['BNE']);
+  const [from, setFrom] = useState<string[]>(sp.get('from')?.split(',').filter(Boolean) ?? []);
   const [days, setDays] = useState<number>(Number(sp.get('days') ?? 30));
   const [direct, setDirect] = useState(sp.get('direct') === '1');
   const [country, setCountry] = useState('');
@@ -67,8 +69,8 @@ function ExplorePage() {
                 ))}
               </div>
             </div>
+            <ToggleField label="Direct only" checked={direct} onChange={setDirect} />
             <div className="field form-submit">
-              <label className="check"><input type="checkbox" checked={direct} onChange={(e) => setDirect(e.target.checked)} /> Direct only</label>
               <button className="primary" disabled={loading}><Icon name="globe" size={18} />{loading ? 'Exploring…' : 'Explore'}</button>
             </div>
           </div>
@@ -134,5 +136,5 @@ function ExplorePage() {
 }
 
 export default function Page() {
-  return <Suspense><ExplorePage /></Suspense>;
+  return <RememberedSearch><ExplorePage /></RememberedSearch>;
 }

@@ -3,7 +3,10 @@ import { useEffect, useRef, useState } from 'react';
 
 import { Icon } from './Icon';
 
-type Suggestion = { iata: string; name: string; city: string; country: string };
+type Suggestion = { iata: string; name: string; city: string; country: string; kind?: 'city' | 'airport'; airports?: string[] };
+
+/** City names for city codes picked in this visit, so chips can say "London" rather than "LON". */
+const cityLabels = new Map<string, string>();
 
 /** Special value for "fly anywhere" (matches the search API's `to=everywhere`). */
 export const EVERYWHERE = 'everywhere';
@@ -68,6 +71,8 @@ export function AirportInput({
   };
   const add = (code: string) => {
     const c = code.toUpperCase();
+    const sug = items.find((i) => i.iata === c && i.kind === 'city');
+    if (sug) cityLabels.set(c, sug.city);
     if (!/^[A-Z]{3}$/.test(c) || value.includes(c) || value.length >= max) return;
     onChange([...value, c]);
     setText('');
@@ -95,7 +100,7 @@ export function AirportInput({
       <div className="chips" ref={boxRef}>
         {value.map((c) => (
           <span className={`chip${c === EVERYWHERE ? ' everywhere' : ''}`} key={c}>
-            {c === EVERYWHERE ? <><Icon name="globe" size={14} />Everywhere</> : c}
+            {c === EVERYWHERE ? <><Icon name="globe" size={14} />Everywhere</> : cityLabels.has(c) ? <span title="All airports">{cityLabels.get(c)} <small className="chip-sub">all airports</small></span> : c}
             <button type="button" aria-label={`Remove ${c}`} onClick={() => onChange(value.filter((v) => v !== c))}>
               ×
             </button>
@@ -122,11 +127,15 @@ export function AirportInput({
             {visible.map((s, i) => (
               <button
                 type="button"
-                key={s.iata}
-                className={i === hi ? 'hi' : ''}
+                key={`${s.kind}-${s.iata}`}
+                className={`${i === hi ? 'hi' : ''}${s.kind === 'city' ? ' sug-city' : ''}${s.kind === 'airport' && visible.some((v) => v.kind === 'city' && v.airports?.includes(s.iata)) ? ' sug-sub' : ''}`}
                 onMouseDown={(e) => { e.preventDefault(); add(s.iata); }}
               >
-                <strong>{s.iata}</strong> {s.city} <span className="muted small">· {s.name}, {s.country}</span>
+                {s.kind === 'city' ? (
+                  <><Icon name="pin" size={16} /><span><strong className="sug-name">{s.city}</strong> <span className="muted small">· {s.country}</span><br /><span className="muted small">{s.name}</span></span></>
+                ) : (
+                  <><strong>{s.iata}</strong> {s.city} <span className="muted small">· {s.name}, {s.country}</span></>
+                )}
               </button>
             ))}
           </div>

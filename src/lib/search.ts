@@ -110,21 +110,27 @@ export async function multiSearch(p: SearchParams, provider: FareProvider): Prom
 
 export type EverywhereParams = Omit<SearchParams, 'destinations'>;
 
+/** Everywhere looks this many days either side of the chosen date when nothing is closer. */
+export const EVERYWHERE_REACH_DAYS = 7;
+
+const dayDiff = (a: string, b: string) => Math.round((Date.parse(a) - Date.parse(b)) / 86_400_000);
+
 /**
- * "To: Everywhere": origin-only lookups for the chosen dates, keeping the cheapest
- * fare to each destination, cheapest first.
+ * "To: Everywhere": origin-only lookups around the chosen dates. Cached prices are sparse on any
+ * one day, so each destination gets its cheapest fare inside the user's flexible window, or failing
+ * that the fare nearest the chosen date (up to a week away). Cheapest first.
  */
 export async function searchEverywhere(p: EverywhereParams, provider: FareProvider): Promise<SearchResult> {
   validate({ ...p, destinations: ['ANY'] });
   const flex = p.flexDays ?? 0;
-  const from = addDays(p.departDate, -flex);
-  const to = addDays(p.departDate, flex);
-  const retFrom = p.returnDate ? addDays(p.returnDate, -flex) : undefined;
-  const retTo = p.returnDate ? addDays(p.returnDate, flex) : undefined;
+  const reach = Math.max(flex, EVERYWHERE_REACH_DAYS);
+  const from = addDays(p.departDate, -reach);
+  const to = addDays(p.departDate, reach);
+  const retFrom = p.returnDate ? addDays(p.returnDate, -reach) : undefined;
+  const retTo = p.returnDate ? addDays(p.returnDate, reach) : undefined;
 
-  const departMonths = flex === 0 ? [p.departDate] : monthsBetween(from, to);
-  const returnMonths: (string | undefined)[] =
-    retFrom && retTo ? (flex === 0 ? [p.returnDate!] : monthsBetween(retFrom, retTo)) : [undefined];
+  const departMonths = monthsBetween(from, to);
+  const returnMonths: (string | undefined)[] = retFrom && retTo ? monthsBetween(retFrom, retTo) : [undefined];
   const jobs = p.origins.flatMap((o) => departMonths.flatMap((dm) => returnMonths.map((rm) => ({ o, dm, rm }))));
   if (jobs.length > MAX_LOOKUPS)
     throw new InputError('That search is too big. Use fewer airports or turn off flexible dates.');
@@ -146,8 +152,16 @@ export async function searchEverywhere(p: EverywhereParams, provider: FareProvid
     }
   });
 
+  // Distance from the user's window in days (0 = inside it), for departure and return together.
+  const miss = (f: FareOption) => {
+    const off = (d: string, want: string) => Math.max(0, Math.abs(dayDiff(d, want)) - flex);
+    let m = off(localDate(f.departAt), p.departDate);
+    if (p.returnDate && f.returnAt) m += off(localDate(f.returnAt), p.returnDate);
+    return m;
+  };
+
   const origins = new Set(p.origins);
-  const best = new Map<string, FareOption>();
+  const best = new Map<string, { f: FareOption; m: number }>();
   for (const f of chunks.flat()) {
     if (origins.has(f.destination)) continue;
     const dd = localDate(f.departAt);
@@ -158,12 +172,13 @@ export async function searchEverywhere(p: EverywhereParams, provider: FareProvid
       if (rd < retFrom || rd > retTo) continue;
     }
     if (p.directOnly && f.stops > 0) continue;
+    const m = miss(f);
     const cur = best.get(f.destination);
-    if (!cur || f.price < cur.price) best.set(f.destination, f);
+    if (!cur || m < cur.m || (m === cur.m && f.price < cur.f.price)) best.set(f.destination, { f, m });
   }
 
   return {
-    results: [...best.values()].sort((a, b) => a.price - b.price),
+    results: [...best.values()].map((b) => b.f).sort((a, b) => a.price - b.price),
     errors: [...errors].map(([pair, message]) => ({ pair, message })),
   };
 }

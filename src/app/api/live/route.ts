@@ -1,6 +1,6 @@
 import type { NextRequest } from 'next/server';
 import { aviasalesSearchUrl, withMarker } from '@/lib/affiliate';
-import { parseAirportList } from '@/lib/airports';
+import { airportsOf, parseAirportList } from '@/lib/airports';
 import { isIsoDate } from '@/lib/dates';
 import { liveCheck, searchesLeft } from '@/lib/providers/serpapi';
 import { getMarker, getSerpApiKey } from '@/lib/server/env';
@@ -34,7 +34,7 @@ export async function POST(req: NextRequest) {
     if (left <= 0) return Response.json({ error: 'No free live checks left this month.', searchesLeft: 0 }, { status: 429 });
 
     const marker = getMarker();
-    const fares = (await liveCheck({ origins, destination, departDate: body.depart, returnDate: body.return }, key)).map(
+    const fares = (await liveCheck({ origins: origins.flatMap(airportsOf), destination: airportsOf(destination).join(','), departDate: body.depart, returnDate: body.return }, key)).map(
       (f) =>
         marker
           ? {
