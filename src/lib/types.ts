@@ -11,6 +11,8 @@ export type FareOption = {
   stops: number;
   durationMin?: number;
   bookingUrl: string;
+  /** Secondary link, e.g. Google Flights for live prices. */
+  altUrl?: string;
   foundAt?: string;
 };
 

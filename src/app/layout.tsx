@@ -16,6 +16,10 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
       <body>
         <Nav />
         <main className="container">{children}</main>
+        <footer className="container footer">
+          Prices come from recent searches and can change. When you book through links on this site we may earn a
+          small commission from the travel company. It doesn&apos;t change the price you pay.
+        </footer>
       </body>
     </html>
   );

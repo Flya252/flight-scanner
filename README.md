@@ -17,7 +17,10 @@ Design: `docs/flight-scanner-design.md`.
 |---|---|---|
 | `TRAVELPAYOUTS_TOKEN` | Travelpayouts API token (free account) | Demo prices are shown |
 | `SERPAPI_KEY` | SerpApi key (free plan) | Live price button is disabled |
-| `APP_PASSCODE` | Passcode to open the site | Site is open to anyone with the link |
+| `TRAVELPAYOUTS_MARKER` | Your Travelpayouts partner ID, added to every Aviasales booking link so you earn commission | Links work, no commission |
+| `APP_PASSCODE` | Passcode to open the site (leave unset for a public site) | Site is open to anyone |
+| `LIVE_CHECKS_PER_VISITOR_DAILY` | Live checks each visitor gets per day (default 3) | |
+| `LIVE_CHECKS_DAILY_CAP` | Live checks for everyone per day (default 8, so 250/month lasts) | |
 | `DEMO_DATA=1` | Force demo prices | |
 
 Never commit these. Locally put them in `.dev.vars` (git-ignored). On Cloudflare:
@@ -43,8 +46,9 @@ Dashboard settings (Workers & Pages → Create → Import a repository):
 - Root directory: `/`
 
 Secrets: Worker → Settings → Variables and Secrets → Add → type **Secret**:
-`TRAVELPAYOUTS_TOKEN`, `SERPAPI_KEY`, `APP_PASSCODE`. Set `APP_PASSCODE` before sharing the link,
-otherwise anyone with the URL can use your free live checks.
+`TRAVELPAYOUTS_TOKEN`, `TRAVELPAYOUTS_MARKER`, `SERPAPI_KEY`, and optionally `APP_PASSCODE`.
+Live checks are shared fairly: per-visitor and daily limits (best-effort, counted per Cloudflare data centre),
+and SerpApi's own monthly quota is the hard cap.
 
 Manual deploy instead: `CLOUDFLARE_API_TOKEN=... npm run deploy`.
 

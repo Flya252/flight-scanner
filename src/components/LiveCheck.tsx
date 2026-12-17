@@ -8,8 +8,11 @@ export function useLiveQuota() {
   const [left, setLeft] = useState<number | null>(null);
   const [unavailable, setUnavailable] = useState<string | null>(null);
   useEffect(() => {
-    getJson<{ searchesLeft: number }>('/api/live')
-      .then((r) => setLeft(r.searchesLeft))
+    getJson<{ searchesLeft: number; reason?: string }>('/api/live')
+      .then((r) => {
+        setLeft(r.searchesLeft);
+        if (r.reason) setUnavailable(r.reason);
+      })
       .catch((e: Error) => setUnavailable(e.message));
   }, []);
   return { left, setLeft, unavailable };
@@ -33,7 +36,7 @@ export function LiveCheckButton({
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const disabled = busy || quota.unavailable !== null || quota.left === null || quota.left <= 0;
-  const title = quota.unavailable ?? (quota.left === 0 ? 'No free live checks left this month' : `${quota.left ?? '…'} free live checks left this month`);
+  const title = quota.unavailable ?? (quota.left === 0 ? 'No live checks left right now' : `${quota.left ?? '…'} live checks left today`);
 
   const run = async () => {
     setBusy(true);
@@ -48,6 +51,7 @@ export function LiveCheckButton({
       onResult(r.fares);
     } catch (e) {
       setErr((e as Error).message);
+      quota.setLeft(0);
     } finally {
       setBusy(false);
     }

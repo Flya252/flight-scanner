@@ -94,7 +94,7 @@ function StopoverPage() {
                   <FareSummary f={leg} places={places} />
                   <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
                     <span><strong>{money(leg.price)}</strong> <SourceBadge f={leg} /></span>
-                    <a className="book" href={leg.bookingUrl} target="_blank" rel="noopener noreferrer">View deal</a>
+                    <a className="book" href={leg.bookingUrl} target="_blank" rel="noopener sponsored">View deal</a>
                   </div>
                 </div>
               ))}

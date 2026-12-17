@@ -1,5 +1,6 @@
 import { HUBS } from '@/data/hubs';
 import { distanceKm } from '../airports';
+import { aviasalesSearchUrl } from '../affiliate';
 import type { FareOption, FareProvider, FareQuery } from '../types';
 
 /** Deterministic made-up fares, used when DEMO_DATA=1 or no Travelpayouts token is set. */
@@ -36,7 +37,7 @@ function faresFor(origin: string, dest: string, monthOrDate: string, ret?: strin
       flightNumber: String(100 + (h % 900)),
       stops: h % 3 === 0 ? 1 : 0,
       durationMin: Math.round(((distanceKm(origin, dest) ?? 1500) / 800) * 60 + 30 + (h % 3 === 0 ? 120 : 0)),
-      bookingUrl: 'https://www.aviasales.com/',
+      bookingUrl: aviasalesSearchUrl(origin, date, dest, retDay),
     });
   }
   return out;

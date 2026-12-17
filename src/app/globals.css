@@ -115,3 +115,5 @@ table.list td.num { text-align: right; font-weight: 700; }
   .fare .actions, .fare .price { align-items: flex-start; text-align: left; }
   .nav nav a { padding: 6px 8px; }
 }
+
+.footer { color: var(--muted); font-size: 0.8rem; padding-bottom: 32px; border-top: 1px solid var(--line); padding-top: 16px; }

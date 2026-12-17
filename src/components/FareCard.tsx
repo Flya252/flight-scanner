@@ -49,7 +49,12 @@ export function FareCard({
         <SourceBadge f={f} />
         <div className="row" style={{ justifyContent: 'flex-end', gap: 8 }}>
           {extra}
-          <a className="book" href={f.bookingUrl} target="_blank" rel="noopener noreferrer">
+          {f.altUrl && (
+            <a href={f.altUrl} target="_blank" rel="noopener noreferrer" className="small">
+              Google Flights
+            </a>
+          )}
+          <a className="book" href={f.bookingUrl} target="_blank" rel="noopener sponsored">
             View deal
           </a>
         </div>
