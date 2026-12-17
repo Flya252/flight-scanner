@@ -10,3 +10,15 @@ export function restorableQuery(saved: string | null, today: string): string | n
   const q = p.toString();
   return q || null;
 }
+
+const ranKey = (path: string, query: string) => `fs:ran:${path}?${query}`;
+
+/** Remember (for this browser tab) that the person pressed Search for this exact query. */
+export function markPressed(path: string, query: string) {
+  try { sessionStorage.setItem(ranKey(path, query), '1'); } catch {}
+}
+
+/** Searches only run after the Search button was pressed for that query in this tab (never just from a restored form or a link). */
+export function wasPressed(path: string, query: string): boolean {
+  try { return sessionStorage.getItem(ranKey(path, query)) === '1'; } catch { return false; }
+}

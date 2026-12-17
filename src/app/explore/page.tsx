@@ -1,6 +1,8 @@
 'use client';
 import { RememberedSearch } from '@/components/RememberedSearch';
 import { useQuery } from '@/lib/useQuery';
+import { usePressedSearch } from '@/lib/usePressedSearch';
+import { SearchingOverlay } from '@/components/PageHero';
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -42,7 +44,8 @@ function ExplorePage() {
   const [formError, setError] = useState<string | null>(null);
 
   const query = sp.toString();
-  const q = useQuery<Resp>(sp.get('from') ? `/api/explore?${query}` : null);
+  const { pressed, press } = usePressedSearch('/explore', query);
+  const q = useQuery<Resp>(pressed && (sp.get('from')) ? `/api/explore?${query}` : null);
   const data = q.data ?? null;
   const loading = q.loading;
   const error = formError ?? q.error ?? null;
@@ -55,6 +58,7 @@ function ExplorePage() {
     const p = new URLSearchParams({ from: from.join(','), days: String(days) });
     if (direct) p.set('direct', '1');
     if (depth === 'thorough') p.set('depth', 'thorough');
+    press(p.toString());
     router.push(`/explore?${p}`);
   };
 
@@ -110,6 +114,7 @@ function ExplorePage() {
           <p className="alert">Couldn&apos;t load prices from {data.errors.map((e) => e.pair).join(', ')}. Showing the rest.</p>
         )}
 
+        {loading && <SearchingOverlay title="Exploring" note="Checking several dates. This can take up to 20 seconds." />}
         {loading && !data && <Skeleton count={6} tall />}
         {data && (
           <>

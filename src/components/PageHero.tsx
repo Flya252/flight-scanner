@@ -1,3 +1,5 @@
+'use client';
+import { createPortal } from 'react-dom';
 export function PageHero({ title, subtitle, kicker, children }: { title: string; subtitle: string; kicker?: string; children: React.ReactNode }) {
   return (
     <section className="hero">
@@ -29,5 +31,20 @@ export function EmptyState({ title, children }: { title: string; children?: Reac
       <strong>{title}</strong>
       {children && <p>{children}</p>}
     </div>
+  );
+}
+
+/** Full-screen "searching" window with a spinner, shown while a live search runs. */
+export function SearchingOverlay({ title = 'Searching Google Flights', note }: { title?: string; note?: string }) {
+  if (typeof document === 'undefined') return null;
+  return createPortal(
+    <div className="searching" role="status" aria-live="polite">
+      <div className="searching-box">
+        <span className="spinner" aria-hidden="true" />
+        <strong>{title}…</strong>
+        <span className="muted small">{note ?? 'Live prices take a few seconds.'}</span>
+      </div>
+    </div>,
+    document.body,
   );
 }

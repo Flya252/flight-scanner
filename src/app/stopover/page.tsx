@@ -1,6 +1,8 @@
 'use client';
 import { RememberedSearch } from '@/components/RememberedSearch';
 import { useQuery } from '@/lib/useQuery';
+import { usePressedSearch } from '@/lib/usePressedSearch';
+import { SearchingOverlay } from '@/components/PageHero';
 import { useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AirportInput } from '@/components/AirportInput';
@@ -27,7 +29,8 @@ function StopoverPage() {
   const [formError, setError] = useState<string | null>(null);
 
   const query = sp.toString();
-  const q = useQuery<Resp>(sp.get('from') && sp.get('to') && sp.get('depart') && sp.get('arriveBy') ? `/api/stopover?${query}` : null);
+  const { pressed, press } = usePressedSearch('/stopover', query);
+  const q = useQuery<Resp>(pressed && (sp.get('from') && sp.get('to') && sp.get('depart') && sp.get('arriveBy')) ? `/api/stopover?${query}` : null);
   const data = q.data ?? null;
   const loading = q.loading;
   const error = formError ?? q.error ?? null;
@@ -39,6 +42,7 @@ function StopoverPage() {
     const p = new URLSearchParams({
       from: from[0], to: to[0], depart, arriveBy, minNights: String(minNights), maxNights: String(maxNights),
     });
+    press(p.toString());
     router.push(`/stopover?${p}`);
   };
 
@@ -83,6 +87,7 @@ function StopoverPage() {
           </p>
         )}
 
+        {loading && <SearchingOverlay title="Finding stopovers" note="Checking the best cities on the way. This can take up to 20 seconds." />}
         {loading && !data && <Skeleton count={3} tall />}
         <div className={`results${loading ? ' dim' : ''}`}>
           {data?.options.map((o, i) => (

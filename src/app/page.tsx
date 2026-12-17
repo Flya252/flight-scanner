@@ -1,6 +1,8 @@
 'use client';
 import { RememberedSearch } from '@/components/RememberedSearch';
 import { useQuery } from '@/lib/useQuery';
+import { usePressedSearch } from '@/lib/usePressedSearch';
+import { SearchingOverlay } from '@/components/PageHero';
 import { useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AirportInput, EVERYWHERE } from '@/components/AirportInput';
@@ -36,7 +38,8 @@ function SearchPage() {
   const [airline, setAirline] = useState('');
 
   const query = sp.toString();
-  const q = useQuery<Resp>(sp.get('from') && sp.get('to') && sp.get('depart') ? `/api/search?${query}` : null);
+  const { pressed, press } = usePressedSearch('/', query);
+  const q = useQuery<Resp>(pressed && (sp.get('from') && sp.get('to') && sp.get('depart')) ? `/api/search?${query}` : null);
   const data = q.data ?? null;
   const loading = q.loading;
   const error = formError ?? q.error ?? null;
@@ -49,6 +52,7 @@ function SearchPage() {
     if (ret) p.set('return', ret);
     if (direct) p.set('direct', '1');
     if (to[0] === EVERYWHERE && reach === 'near') p.set('reach', 'near');
+    press(p.toString());
     router.push(`/?${p}`);
   };
 
@@ -140,6 +144,7 @@ function SearchPage() {
           </div>
         )}
 
+        {loading && <SearchingOverlay note={everywhere ? 'Looking around the world. This can take up to 20 seconds.' : undefined} />}
         {loading && !data && <Skeleton />}
         <div className={loading ? 'dim' : ''}>
           {data && (
