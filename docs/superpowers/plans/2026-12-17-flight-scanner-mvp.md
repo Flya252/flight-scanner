@@ -6,7 +6,7 @@
 
 **Architecture:** Pure domain modules in `src/lib` take a `FareProvider` (injected), so all logic is unit-tested against fixtures. `src/lib/providers/travelpayouts.ts` and `serpapi.ts` are the only network code. Next.js route handlers in `src/app/api/*` wire providers to domain modules; React pages call those routes. A `proxy.ts` passcode gate protects everything when `APP_PASSCODE` is set.
 
-**Tech Stack:** Next.js 16 (App Router, TypeScript), Vitest, plain CSS modules. Node 22.
+**Tech Stack:** Cloudflare Workers via @opennextjs/cloudflare, Next.js 16 (App Router, TypeScript), Vitest, plain CSS modules. Node 22.
 
 **Spec:** `docs/flight-scanner-design.md`
 

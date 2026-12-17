@@ -22,7 +22,7 @@ In-app booking and payments, accounts, price alerts, the return leg of a stopove
 - **Chosen:** cached free data for everything, SerpApi free tier for on-demand live checks.
 
 ## Build
-- Next.js + TypeScript, deployed on Vercel free tier.
+- Next.js + TypeScript, deployed on Cloudflare Workers free plan via the OpenNext adapter (@opennextjs/cloudflare). Free plan limits: 3 MiB compressed Worker, 100k requests/day.
 - The app's own backend (API routes) calls Travelpayouts/SerpApi, keeps keys secret, caches responses, and counts SerpApi usage. Same backend serves the Android app later.
 - Stopover finder: curated hub list (SIN, BKK, KUL, DPS, HKG, TYO/HND/NRT, DXB, DOH, AUH, IST, etc.) filtered by rough geography between A and B; fetch cached A->hub and hub->B prices; combine pairs that fit the dates and stay length; rank by total.
 - Currency AUD, AU market.
