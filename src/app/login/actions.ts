@@ -2,6 +2,7 @@
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { AUTH_COOKIE, authToken } from '@/lib/auth';
+import { safeNext } from '@/lib/redirect';
 
 export async function login(_prev: string | undefined, form: FormData): Promise<string | undefined> {
   const passcode = process.env.APP_PASSCODE;
@@ -17,5 +18,5 @@ export async function login(_prev: string | undefined, form: FormData): Promise<
       maxAge: 60 * 60 * 24 * 180,
     });
   }
-  redirect(next.startsWith('/') && !next.startsWith('//') ? next : '/');
+  redirect(safeNext(next));
 }

@@ -4,6 +4,8 @@ import { InputError } from './types';
 
 export const MAX_AIRPORTS_PER_SIDE = 4;
 export const MAX_FLEX_DAYS = 3;
+/** Cloudflare's free plan allows 50 outgoing requests per page load; stay under it. */
+export const MAX_LOOKUPS = 40;
 
 export type SearchParams = {
   origins: string[];
@@ -55,11 +57,15 @@ export async function multiSearch(p: SearchParams, provider: FareProvider): Prom
   const pairs = p.origins.flatMap((o) => p.destinations.filter((d) => d !== o).map((d) => [o, d] as const));
   if (!pairs.length) throw new InputError('From and To airports are the same.');
 
-  const departMonths = monthsBetween(from, to);
-  const returnMonths = retFrom && retTo ? monthsBetween(retFrom, retTo) : [undefined];
+  // Exact dates when not flexible; otherwise whole months, filtered below.
+  const departMonths = flex === 0 ? [p.departDate] : monthsBetween(from, to);
+  const returnMonths: (string | undefined)[] =
+    retFrom && retTo ? (flex === 0 ? [p.returnDate!] : monthsBetween(retFrom, retTo)) : [undefined];
   const jobs = pairs.flatMap(([o, d]) =>
     departMonths.flatMap((dm) => returnMonths.map((rm) => ({ o, d, dm, rm }))),
   );
+  if (jobs.length > MAX_LOOKUPS)
+    throw new InputError('That search is too big. Use fewer airports or turn off flexible dates.');
 
   const errors = new Map<string, string>();
   const chunks = await mapLimit(jobs, 6, async ({ o, d, dm, rm }) => {
@@ -71,7 +77,7 @@ export async function multiSearch(p: SearchParams, provider: FareProvider): Prom
         returnMonthOrDate: rm,
         oneWay: !rm,
         direct: p.directOnly,
-        limit: 200,
+        limit: flex === 0 ? 200 : 1000,
       });
     } catch (e) {
       errors.set(`${o}-${d}`, e instanceof Error ? e.message : String(e));

@@ -34,10 +34,18 @@ npm run preview    # build and run in the Cloudflare Workers runtime locally
 
 ## Deploy (Cloudflare Workers, free plan)
 
-```bash
-export CLOUDFLARE_API_TOKEN=...   # "Edit Cloudflare Workers" token
-export CLOUDFLARE_ACCOUNT_ID=...
-npm run deploy
-```
+Deployed by Cloudflare Workers Builds from the GitHub repo's `main` branch.
+
+Dashboard settings (Workers & Pages → Create → Import a repository):
+- Project/Worker name: `flight-scanner` (must match `name` in `wrangler.jsonc`)
+- Build command: `npx opennextjs-cloudflare build`
+- Deploy command: `npx opennextjs-cloudflare deploy`
+- Root directory: `/`
+
+Secrets: Worker → Settings → Variables and Secrets → Add → type **Secret**:
+`TRAVELPAYOUTS_TOKEN`, `SERPAPI_KEY`, `APP_PASSCODE`. Set `APP_PASSCODE` before sharing the link,
+otherwise anyone with the URL can use your free live checks.
+
+Manual deploy instead: `CLOUDFLARE_API_TOKEN=... npm run deploy`.
 
 Airport data comes from OpenFlights (`node scripts/build-airports.mjs` rebuilds it).

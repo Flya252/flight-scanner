@@ -7,6 +7,8 @@ import { InputError } from './types';
 
 export const MAX_STOPOVER_FLEX = 7;
 export const MAX_RESULTS = 15;
+/** Each hub costs 2-4 lookups; Cloudflare's free plan allows 50 per page load. */
+export const MAX_HUBS = 10;
 
 export type StopoverParams = {
   origin: string;
@@ -20,16 +22,25 @@ export type StopoverParams = {
 export type StopoverOption = { hub: string; leg1: FareOption; leg2: FareOption; nights: number; total: number };
 export type StopoverResult = { options: StopoverOption[]; hubsSearched: string[]; errors: PairError[] };
 
-/** Hubs whose detour (origin->hub->destination vs direct) is at most maxDetour. */
-export function candidateHubs(origin: string, destination: string, hubs: readonly string[] = HUBS, maxDetour = 1.2) {
+/** Up to `max` hubs whose detour (origin->hub->destination vs direct) is at most maxDetour. */
+export function candidateHubs(
+  origin: string,
+  destination: string,
+  hubs: readonly string[] = HUBS,
+  maxDetour = 1.2,
+  max = MAX_HUBS,
+): string[] {
   const direct = distanceKm(origin, destination);
   if (!direct) return [];
-  return hubs.filter((h) => {
-    if (h === origin || h === destination) return false;
-    const a = distanceKm(origin, h);
-    const b = distanceKm(h, destination);
-    return a !== undefined && b !== undefined && (a + b) / direct <= maxDetour;
-  });
+  // Keep the hub list's priority order; take the first `max` that are roughly on the way.
+  return hubs
+    .filter((h) => {
+      if (h === origin || h === destination) return false;
+      const a = distanceKm(origin, h);
+      const b = distanceKm(h, destination);
+      return a !== undefined && b !== undefined && (a + b) / direct <= maxDetour;
+    })
+    .slice(0, max);
 }
 
 function validate(p: StopoverParams) {
@@ -55,7 +66,7 @@ export async function findStopovers(
   const leg1From = addDays(p.departDate, -p.flexDays);
   const leg1To = addDays(p.departDate, p.flexDays);
   const leg2From = addDays(leg1From, p.minNights);
-  const leg2To = addDays(p.arriveBy, p.flexDays);
+  const leg2To = p.arriveBy; // the second flight must leave by the arrive-by date
   const errors = new Map<string, string>();
 
   const fetchLeg = async (o: string, d: string, from: string, to: string) => {

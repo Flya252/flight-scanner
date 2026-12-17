@@ -19,3 +19,11 @@ describe('dates', () => {
     expect(localDate('2027-01-10T06:00:00+10:00')).toBe('2027-01-10');
   });
 });
+
+import { todayIn } from './dates';
+describe('todayIn', () => {
+  it('uses the Brisbane date, not UTC', () => {
+    // 20:00 UTC on 16 Dec is 06:00 on 17 Dec in Brisbane
+    expect(todayIn('Australia/Brisbane', new Date('2026-12-16T20:00:00Z'))).toBe('2026-12-17');
+  });
+});

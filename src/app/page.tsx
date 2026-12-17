@@ -26,7 +26,7 @@ function SearchPage() {
   const [liveFor, setLiveFor] = useState<{ query: string; fares: FareOption[] }>({ query: '', fares: [] });
   const [formError, setError] = useState<string | null>(null);
   const [sort, setSort] = useState<'price' | 'duration' | 'date'>('price');
-  const [maxStops, setMaxStops] = useState(2);
+  const [maxStops, setMaxStops] = useState(99);
   const [airline, setAirline] = useState('');
   const quota = useLiveQuota();
 
@@ -94,7 +94,7 @@ function SearchPage() {
               <option value="price">Cheapest</option><option value="duration">Fastest</option><option value="date">Earliest</option>
             </select>
             <select value={maxStops} onChange={(e) => setMaxStops(Number(e.target.value))} aria-label="Stops">
-              <option value={2}>Any stops</option><option value={1}>Up to 1 stop</option><option value={0}>Direct</option>
+              <option value={99}>Any stops</option><option value={1}>Up to 1 stop</option><option value={0}>Direct</option>
             </select>
             <select value={airline} onChange={(e) => setAirline(e.target.value)} aria-label="Airline">
               <option value="">All airlines</option>

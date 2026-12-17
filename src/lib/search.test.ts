@@ -51,3 +51,25 @@ describe('multiSearch', () => {
     await expect(multiSearch({ ...base, returnDate: '2027-01-01' }, p)).rejects.toThrow(InputError);
   });
 });
+
+describe('multiSearch limits and exact dates', () => {
+  it('uses exact dates when not flexible', async () => {
+    const { p, calls } = fakeProvider([]);
+    await multiSearch({ origins: ['BNE'], destinations: ['SYD'], departDate: '2027-01-10', returnDate: '2027-01-15' }, p);
+    expect(calls[0]).toMatchObject({ departMonthOrDate: '2027-01-10', returnMonthOrDate: '2027-01-15', oneWay: false });
+  });
+  it('asks for many results on flexible round trips', async () => {
+    const { p, calls } = fakeProvider([]);
+    await multiSearch({ origins: ['BNE'], destinations: ['SYD'], departDate: '2027-01-10', returnDate: '2027-01-15', flexDays: 2 }, p);
+    expect(calls[0].limit).toBe(1000);
+  });
+  it('refuses searches needing too many lookups', async () => {
+    const { p } = fakeProvider([]);
+    await expect(
+      multiSearch(
+        { origins: ['BNE', 'OOL', 'MCY', 'SYD'], destinations: ['MEL', 'ADL', 'PER', 'HBA'], departDate: '2027-01-31', returnDate: '2027-03-01', flexDays: 1 },
+        p,
+      ),
+    ).rejects.toThrow(InputError);
+  });
+});

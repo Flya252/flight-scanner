@@ -1,6 +1,6 @@
 import type { NextRequest } from 'next/server';
 import { parseAirportList, placesFor } from '@/lib/airports';
-import { todayIso } from '@/lib/dates';
+import { todayIn } from '@/lib/dates';
 import { explore, type ExploreDays } from '@/lib/explore';
 import { getProvider, isDemo } from '@/lib/server/env';
 import { bool, int, str } from '@/lib/server/params';
@@ -13,7 +13,7 @@ export async function GET(req: NextRequest) {
       {
         origins: parseAirportList(str(sp, 'from')!),
         days: int(sp, 'days', 30) as ExploreDays,
-        today: todayIso(),
+        today: todayIn('Australia/Brisbane'),
         directOnly: bool(sp, 'direct'),
       },
       getProvider(),

@@ -6,7 +6,7 @@ import { HUBS } from '@/data/hubs';
 
 describe('candidateHubs', () => {
   it('keeps hubs roughly on the way', () => {
-    const hubs = candidateHubs('BNE', 'LHR', [...HUBS]);
+    const hubs = candidateHubs('BNE', 'LHR', [...HUBS], 1.2, 99);
     expect(hubs).toContain('SIN');
     expect(hubs).toContain('DXB');
     expect(hubs).not.toContain('AKL');
@@ -54,5 +54,22 @@ describe('findStopovers', () => {
     await expect(findStopovers({ ...base, minNights: 6 }, p)).rejects.toThrow(InputError);
     await expect(findStopovers({ ...base, flexDays: 8 }, p)).rejects.toThrow(InputError);
     await expect(findStopovers({ ...base, destination: 'ZZZ' }, p)).rejects.toThrow(InputError);
+  });
+});
+
+describe('stopover limits', () => {
+  it('searches at most 10 hubs, in priority order', () => {
+    const hubs = candidateHubs('BNE', 'LHR', [...HUBS], 1.2, 10);
+    expect(hubs.length).toBe(10);
+    expect(hubs.slice(0, 2)).toEqual(['SIN', 'DXB']);
+  });
+  it('does not let the second flight leave after arrive-by', async () => {
+    const { p } = fakeProvider([fare('BNE', 'SIN', '2027-03-01', 100), fare('SIN', 'LHR', '2027-03-11', 100)]);
+    const r = await findStopovers(
+      { origin: 'BNE', destination: 'LHR', departDate: '2027-03-01', arriveBy: '2027-03-10', flexDays: 2, minNights: 1, maxNights: 20 },
+      p,
+      ['SIN'],
+    );
+    expect(r.options).toEqual([]);
   });
 });

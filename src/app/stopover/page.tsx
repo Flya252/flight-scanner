@@ -71,6 +71,9 @@ function StopoverPage() {
 
       {error && <p className="error" style={{ marginTop: 16 }}>{error}</p>}
       {data?.demo && <p className="banner" style={{ marginTop: 16 }}>Demo data: these prices are made up until the Travelpayouts key is added.</p>}
+      {data && data.errors.length > 0 && (
+        <p className="banner" style={{ marginTop: 8 }}>Some routes didn&apos;t load ({data.errors.map((e) => e.pair).join(', ')}), so results may be incomplete.</p>
+      )}
       {data && (
         <p className="banner" style={{ marginTop: 8 }}>
           These are two separate tickets. If your first flight is late, the second airline won&apos;t rebook you, so leave a buffer.

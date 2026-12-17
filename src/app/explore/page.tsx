@@ -63,6 +63,9 @@ function ExplorePage() {
       {error && <p className="error" style={{ marginTop: 16 }}>{error}</p>}
       {data?.demo && <p className="banner" style={{ marginTop: 16 }}>Demo data: these prices are made up until the Travelpayouts key is added.</p>}
 
+      {data && data.errors.length > 0 && (
+        <p className="banner" style={{ marginTop: 8 }}>Couldn&apos;t load prices from {data.errors.map((e) => e.pair).join(', ')}. Showing the rest.</p>
+      )}
       {data && (
         <>
           <div className="toolbar">
@@ -78,7 +81,7 @@ function ExplorePage() {
               <tbody>
                 {rows.map(({ destination, cheapest: f }) => {
                   const date = f.departAt.slice(0, 10);
-                  const search = new URLSearchParams({ from: from.join(','), to: destination, depart: date, flex: '3' });
+                  const search = new URLSearchParams({ from: sp.get('from') ?? f.origin, to: destination, depart: date, flex: '3' });
                   return (
                     <tr key={destination}>
                       <td><strong>{places[destination]?.city ?? destination}</strong> <span className="muted small">{destination} · {places[destination]?.country}</span></td>

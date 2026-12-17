@@ -25,6 +25,7 @@ export async function POST(req: NextRequest) {
     if (rest.length) throw new InputError('Live check takes one destination.');
     if (!body.depart || !isIsoDate(body.depart)) throw new InputError('Departure date must be YYYY-MM-DD.');
     if (body.return && !isIsoDate(body.return)) throw new InputError('Return date must be YYYY-MM-DD.');
+    if (body.return && body.return < body.depart) throw new InputError('Return date is before the departure date.');
     const left = await searchesLeft(key);
     if (left <= 0)
       return Response.json({ error: 'No free live checks left this month.', searchesLeft: 0 }, { status: 429 });
