@@ -6,16 +6,17 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { AirportInput, EVERYWHERE } from '@/components/AirportInput';
 import { DateInput, ToggleField } from '@/components/DateInput';
 import { FareCard } from '@/components/FareCard';
-import { LiveCheckButton, useLiveQuota } from '@/components/LiveCheck';
+import { BookingSites, Itinerary } from '@/components/FlightDetails';
 import type { FareOption, PairError } from '@/lib/types';
 import type { Place } from '@/lib/airports';
 import { airlineName } from '@/lib/airlines';
-import { money, plusDays } from '@/lib/format';
+import { fmtDate, money, plusDays } from '@/lib/format';
 import { PageHero, Skeleton, EmptyState } from '@/components/PageHero';
 import { Icon } from '@/components/Icon';
 import Link from 'next/link';
 
-type Resp = { results: FareOption[]; errors: PairError[]; places: Record<string, Place>; demo: boolean };
+type LiveStatus = { state: 'live'; searchesLeft: number } | { state: 'quota' | 'off' | 'error'; message: string };
+type Resp = { results: FareOption[]; errors: PairError[]; places: Record<string, Place>; demo: boolean; live?: LiveStatus };
 const split = (s: string | null) => (s ? s.split(',').filter(Boolean) : []);
 
 function SearchPage() {
@@ -28,12 +29,10 @@ function SearchPage() {
   const [flex, setFlex] = useState(Number(sp.get('flex') ?? 0));
   const [direct, setDirect] = useState(sp.get('direct') === '1');
 
-  const [liveFor, setLiveFor] = useState<{ query: string; fares: FareOption[] }>({ query: '', fares: [] });
   const [formError, setError] = useState<string | null>(null);
   const [sort, setSort] = useState<'price' | 'duration' | 'date'>('price');
   const [maxStops, setMaxStops] = useState(99);
   const [airline, setAirline] = useState('');
-  const quota = useLiveQuota();
 
   const query = sp.toString();
   const q = useQuery<Resp>(sp.get('from') && sp.get('to') && sp.get('depart') ? `/api/search?${query}` : null);
@@ -51,10 +50,7 @@ function SearchPage() {
     router.push(`/?${p}`);
   };
 
-  const all = useMemo(
-    () => [...(liveFor.query === query ? liveFor.fares : []), ...(data?.results ?? [])],
-    [liveFor, query, data],
-  );
+  const all = useMemo(() => [...(data?.results ?? [])], [data]);
   const airlines = useMemo(() => [...new Set(all.map((f) => f.airline))].sort(), [all]);
   const shown = useMemo(() => {
     const list = all.filter((f) => f.stops <= maxStops && (!airline || f.airline === airline));
@@ -110,6 +106,12 @@ function SearchPage() {
           <p className="alert">Couldn&apos;t load {data.errors.map((e) => e.pair).join(', ')}. Showing the rest.</p>
         )}
 
+        {data?.live?.state === 'live' && (
+          <p className="alert info"><Icon name="bolt" size={16} />Live Google Flights prices for {fmtDate(searched.depart)}{searchedFlex ? ', plus saved prices for the nearby days' : ''}.</p>
+        )}
+        {data?.live && data.live.state !== 'live' && data.live.state !== 'off' && (
+          <p className="alert"><Icon name="info" size={16} />{data.live.state === 'quota' ? data.live.message : `Live prices didn't load (${data.live.message}), so these are saved prices.`}</p>
+        )}
         {data && everywhere && (
           <p className="alert info"><Icon name="globe" size={16} />Showing the cheapest flight to each place. Where there&apos;s nothing on your dates, we show the closest day within a week.</p>
         )}
@@ -130,17 +132,19 @@ function SearchPage() {
                 <option value="">All airlines</option>
                 {airlines.map((a) => <option key={a} value={a}>{airlineName(a)}</option>)}
               </select>
-              {searched.to.length === 1 && !everywhere && (
-                <LiveCheckButton from={searched.from} to={searched.to[0]} depart={searched.depart} ret={searched.ret} quota={quota}
-                  onResult={(f) => setLiveFor({ query, fares: f })} />
-              )}
             </div>
           </div>
         )}
 
         {loading && !data && <Skeleton />}
         <div className={`results${loading ? ' dim' : ''}`}>
-          {shown.map((f, i) => <FareCard key={f.id} f={f} places={data?.places ?? {}} best={sort === 'price' && i === 0 && shown.length > 1} dateNote={dateNote(f)} />)}
+          {shown.map((f, i) => <FareCard key={f.id} f={f} places={data?.places ?? {}} best={sort === 'price' && i === 0 && shown.length > 1} dateNote={dateNote(f)}
+            details={f.source === 'live' ? (
+              <>
+                <Itinerary f={f} places={data?.places ?? {}} />
+                <BookingSites f={f} from={searched.from.join(',')} to={searched.to.join(',')} depart={searched.depart} />
+              </>
+            ) : undefined} />)}
           {data && !shown.length && !loading && (
             <EmptyState title="No recent prices for this search">Try flexible dates, more airports, or a live price check.</EmptyState>
           )}

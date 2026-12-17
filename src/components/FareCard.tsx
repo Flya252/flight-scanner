@@ -3,6 +3,7 @@ import type { Place } from '@/lib/airports';
 import { airlineName } from '@/lib/airlines';
 import { fmtDate, fmtDuration, fmtTime, money, stopsLabel } from '@/lib/format';
 import { Icon } from './Icon';
+import { DetailsToggle } from './DetailsToggle';
 
 export function placeName(code: string, places: Record<string, Place>) {
   return places[code]?.city ?? code;
@@ -32,7 +33,7 @@ export function FareSummary({ f, places, dateNote }: { f: FareOption; places: Re
   return (
     <div className="trip">
       <div className="trip-airline">
-        <AirlineMark code={f.airline} />
+        {f.airlineLogo ? <img src={f.airlineLogo} alt="" width={40} height={40} className="airline-logo" /> : <AirlineMark code={f.airline} />}
         <div>
           <div className="trip-airline-name">{airlineName(f.airline)}</div>
           <div className="muted small">{flightNo(f) || 'Flight details on booking'}</div>
@@ -80,12 +81,15 @@ export function FareCard({
   extra,
   best,
   dateNote,
+  details,
 }: {
   f: FareOption;
   places: Record<string, Place>;
   extra?: React.ReactNode;
   best?: boolean;
   dateNote?: string;
+  /** Extra panel (itinerary, booking sites) shown when "Details" is opened. */
+  details?: React.ReactNode;
 }) {
   return (
     <div className={`card fare${best ? ' best' : ''}`}>
@@ -108,6 +112,7 @@ export function FareCard({
           </a>
         </div>
       </div>
+      {details && <DetailsToggle>{details}</DetailsToggle>}
     </div>
   );
 }

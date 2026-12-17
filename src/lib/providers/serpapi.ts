@@ -1,19 +1,63 @@
-import type { FareOption } from '../types';
+import type { BookingOption, FareOption, Layover, Leg } from '../types';
 import { ProviderError } from './errors';
 
 const SEARCH = 'https://serpapi.com/search.json';
 const ACCOUNT = 'https://serpapi.com/account.json';
 
-export type LiveParams = { origins: string[]; destination: string; departDate: string; returnDate?: string };
+export type LiveParams = { origins: string[]; destination: string; departDate: string; returnDate?: string; directOnly?: boolean };
 
 type Seg = {
-  departure_airport: { id: string; time: string };
-  arrival_airport: { id: string; time: string };
+  departure_airport: { id: string; time: string; name?: string };
+  arrival_airport: { id: string; time: string; name?: string };
   airline: string;
+  airline_logo?: string;
   flight_number?: string;
   duration?: number;
+  airplane?: string;
+  legroom?: string;
+  travel_class?: string;
+  overnight?: boolean;
 };
-type Itin = { flights: Seg[]; total_duration?: number; price?: number };
+type Itin = {
+  flights: Seg[];
+  layovers?: { duration?: number; name?: string; id: string; overnight?: boolean }[];
+  total_duration?: number;
+  price?: number;
+  airline_logo?: string;
+  booking_token?: string;
+};
+type Seller = {
+  book_with?: string;
+  airline?: boolean;
+  airline_logos?: string[];
+  price?: number;
+  option_title?: string;
+  extensions?: string[];
+  baggage_prices?: string[];
+  booking_request?: { url?: string; post_data?: string };
+  booking_phone?: string;
+};
+
+const t = (s: string) => s.replace(' ', 'T');
+
+function toLeg(f: Seg): Leg {
+  return {
+    from: f.departure_airport.id,
+    fromName: f.departure_airport.name,
+    to: f.arrival_airport.id,
+    toName: f.arrival_airport.name,
+    departAt: t(f.departure_airport.time),
+    arriveAt: t(f.arrival_airport.time),
+    airline: f.airline,
+    airlineLogo: f.airline_logo,
+    flightNumber: f.flight_number,
+    airplane: f.airplane,
+    durationMin: f.duration,
+    legroom: f.legroom,
+    travelClass: f.travel_class,
+    overnight: f.overnight,
+  };
+}
 
 export function buildLiveUrl(p: LiveParams, apiKey: string): string {
   const u = new URL(SEARCH);
@@ -26,6 +70,7 @@ export function buildLiveUrl(p: LiveParams, apiKey: string): string {
     q.set('type', '1');
     q.set('return_date', p.returnDate);
   } else q.set('type', '2');
+  if (p.directOnly) q.set('stops', '1');
   q.set('currency', 'AUD');
   q.set('gl', 'au');
   q.set('hl', 'en');
@@ -48,7 +93,7 @@ export async function liveCheck(p: LiveParams, apiKey: string, fetchFn: typeof f
     .map((it, i) => {
       const first = it.flights[0];
       const last = it.flights[it.flights.length - 1];
-      const departAt = first.departure_airport.time.replace(' ', 'T');
+      const departAt = t(first.departure_airport.time);
       return {
         id: `live|${i}|${first.departure_airport.id}|${last.arrival_airport.id}|${departAt}|${it.price}`,
         source: 'live' as const,
@@ -62,8 +107,45 @@ export async function liveCheck(p: LiveParams, apiKey: string, fetchFn: typeof f
         stops: it.flights.length - 1,
         durationMin: it.total_duration,
         bookingUrl: url,
+        airlineLogo: it.airline_logo ?? first.airline_logo,
+        legs: it.flights.map(toLeg),
+        layovers: (it.layovers ?? []).map((l): Layover => ({ airport: l.id, name: l.name, durationMin: l.duration, overnight: l.overnight })),
+        bookingToken: p.returnDate ? undefined : it.booking_token,
       };
     });
+}
+
+/** Booking sites and prices for one live itinerary. Costs one SerpApi search. */
+export async function bookingOptions(
+  token: string,
+  ctx: LiveParams,
+  apiKey: string,
+  fetchFn: typeof fetch = fetch,
+): Promise<BookingOption[]> {
+  const u = new URL(buildLiveUrl(ctx, apiKey));
+  u.searchParams.set('booking_token', token);
+  const res = await fetchFn(u.toString());
+  const body = (await res.json().catch(() => ({}))) as {
+    error?: string;
+    booking_options?: { separate_tickets?: boolean; together?: Seller; departing?: Seller }[];
+  };
+  if (!res.ok || body.error) throw new ProviderError(`Couldn't load booking options: ${body.error ?? `HTTP ${res.status}`}`);
+  return (body.booking_options ?? [])
+    .map((o) => o.together ?? o.departing)
+    .filter((s): s is Seller => !!s?.book_with && !!s.booking_request?.url)
+    .map((s) => ({
+      seller: s.book_with!,
+      isAirline: !!s.airline,
+      logos: s.airline_logos ?? [],
+      price: s.price,
+      title: s.option_title,
+      features: s.extensions ?? [],
+      baggage: s.baggage_prices ?? [],
+      url: s.booking_request!.url!,
+      postData: s.booking_request!.post_data || undefined,
+      phone: s.booking_phone,
+    }))
+    .sort((a, b) => (a.price ?? 1e9) - (b.price ?? 1e9));
 }
 
 export async function searchesLeft(apiKey: string, fetchFn: typeof fetch = fetch): Promise<number> {

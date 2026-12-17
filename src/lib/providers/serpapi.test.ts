@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import fixture from './__fixtures__/serp-flights.json';
-import { buildLiveUrl, liveCheck, searchesLeft } from './serpapi';
+import { bookingOptions, buildLiveUrl, liveCheck, searchesLeft } from './serpapi';
 import { ProviderError } from './errors';
 
 const fetchOf = (body: unknown, status = 200) =>
@@ -47,5 +47,20 @@ describe('serpapi', () => {
     const f = fetchOf({ plan_searches_left: 212, total_searches_left: 212 });
     expect(await searchesLeft('k', f)).toBe(212);
     expect(String((f as unknown as { mock: { calls: unknown[][] } }).mock.calls[0][0])).toContain('serpapi.com/account.json');
+  });
+});
+
+describe('serpapi booking options', () => {
+  it('lists sellers cheapest first, with the form data needed to book', async () => {
+    const body = {
+      booking_options: [
+        { together: { book_with: 'Qantas', airline: true, airline_logos: ['q.png'], price: 210, option_title: 'Economy', baggage_prices: ['1 carry-on'], booking_request: { url: 'https://www.google.com/travel/clk/f', post_data: 'u=abc&x=1' } } },
+        { together: { book_with: 'Gotogate', price: 180, booking_request: { url: 'https://www.google.com/travel/clk/f', post_data: 'u=def' } } },
+        { together: { book_with: 'No link' } },
+      ],
+    };
+    const opts = await bookingOptions('tok', { origins: ['BNE'], destination: 'SYD', departDate: '2027-01-10' }, 'k', fetchOf(body));
+    expect(opts.map((o) => [o.seller, o.price])).toEqual([['Gotogate', 180], ['Qantas', 210]]);
+    expect(opts[1]).toMatchObject({ isAirline: true, logos: ['q.png'], postData: 'u=abc&x=1', title: 'Economy' });
   });
 });
