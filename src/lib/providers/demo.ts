@@ -1,4 +1,5 @@
 import { HUBS } from '@/data/hubs';
+import { distanceKm } from '../airports';
 import type { FareOption, FareProvider, FareQuery } from '../types';
 
 /** Deterministic made-up fares, used when DEMO_DATA=1 or no Travelpayouts token is set. */
@@ -13,7 +14,7 @@ function hash(s: string): number {
 
 function faresFor(origin: string, dest: string, month: string): FareOption[] {
   const out: FareOption[] = [];
-  const base = 60 + (hash(origin + dest) % 900);
+  const base = 50 + Math.round((distanceKm(origin, dest) ?? 1500) * 0.08) + (hash(origin + dest) % 120);
   for (let day = 1; day <= 28; day += 1 + (hash(origin + dest + month) % 3)) {
     const h = hash(`${origin}${dest}${month}${day}`);
     const date = `${month}-${String(day).padStart(2, '0')}`;
@@ -28,7 +29,7 @@ function faresFor(origin: string, dest: string, month: string): FareOption[] {
       airline,
       flightNumber: String(100 + (h % 900)),
       stops: h % 3 === 0 ? 1 : 0,
-      durationMin: 90 + (hash(origin + dest) % 1200),
+      durationMin: Math.round(((distanceKm(origin, dest) ?? 1500) / 800) * 60 + 30 + (h % 3 === 0 ? 120 : 0)),
       bookingUrl: 'https://www.aviasales.com/',
     });
   }
