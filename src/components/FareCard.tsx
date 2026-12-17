@@ -36,7 +36,7 @@ export function FareSummary({ f, places, dateNote }: { f: FareOption; places: Re
         {f.airlineLogo ? <img src={f.airlineLogo} alt="" width={40} height={40} className="airline-logo" /> : <AirlineMark code={f.airline} />}
         <div>
           <div className="trip-airline-name">{airlineName(f.airline)}</div>
-          <div className="muted small">{flightNo(f) || 'Flight details on booking'}</div>
+          <div className="muted small">{flightNo(f) || (f.stops === 0 ? 'Direct' : `${f.stops} stop${f.stops > 1 ? 's' : ''}`)}</div>
         </div>
       </div>
       <div className="trip-route">
@@ -67,12 +67,8 @@ export function FareSummary({ f, places, dateNote }: { f: FareOption; places: Re
   );
 }
 
-export function SourceBadge({ f }: { f: FareOption }) {
-  return f.source === 'live' ? (
-    <span className="badge live"><Icon name="bolt" size={11} />Live price</span>
-  ) : (
-    <span className="badge">Found recently</span>
-  );
+export function SourceBadge() {
+  return <span className="badge live"><Icon name="bolt" size={11} />Live price</span>;
 }
 
 export function FareCard({
@@ -98,17 +94,12 @@ export function FareCard({
       <div className="fare-side">
         <div className="price-block">
           <div className="price">{money(f.price)}</div>
-          <SourceBadge f={f} />
+          <SourceBadge />
         </div>
         <div className="fare-actions">
           {extra}
-          {f.altUrl && (
-            <a href={f.altUrl} target="_blank" rel="noopener noreferrer" className="small link-quiet">
-              Google Flights
-            </a>
-          )}
-          <a className="book" href={f.bookingUrl} target="_blank" rel="noopener sponsored">
-            View deal <Icon name="arrow" size={16} />
+          <a className="book" href={f.bookingUrl} target="_blank" rel="noopener noreferrer">
+            Google Flights <Icon name="arrow" size={16} />
           </a>
         </div>
       </div>

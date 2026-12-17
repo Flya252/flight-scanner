@@ -13,5 +13,5 @@
     { "binding": "WORKER_SELF_REFERENCE", "service": "flight-scanner" }
   ]
   // Secrets (set with `npx wrangler secret put NAME`, never in this file):
-  //   TRAVELPAYOUTS_TOKEN, SERPAPI_KEY, APP_PASSCODE
+  //   SERPAPI_KEY, APP_PASSCODE
 }

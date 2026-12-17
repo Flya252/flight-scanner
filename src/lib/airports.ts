@@ -19,7 +19,7 @@ const AIRPORTS: Airport[] = (raw as [string, string, string, string, number, num
 );
 const BY_IATA = new Map(AIRPORTS.map((a) => [a.iata, a]));
 
-/** Cities with several airports (Travelpayouts city codes, e.g. LON = LHR, LGW, STN...). */
+/** Cities with several airports (IATA city codes, e.g. LON = LHR, LGW, STN...). */
 export type City = { code: string; name: string; country: string; airports: string[] };
 const CITIES: City[] = (rawCities as [string, string, string, string[]][]).map(([code, name, country, airports]) => ({
   code, name, country, airports,

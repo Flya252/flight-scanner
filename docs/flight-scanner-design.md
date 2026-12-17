@@ -38,3 +38,7 @@ In-app booking and payments, accounts, price alerts, the return leg of a stopove
 
 ## Left to the builder
 UI layout and styling, caching durations, hub list details, filter set (price, stops, airline, times).
+
+
+## Update (17 Dec 2026)
+At Josh's request the app no longer uses Travelpayouts/Aviasales (no saved prices, no affiliate links). Every search is live Google Flights / Google Travel Explore through SerpApi's free plan; when the monthly quota is used up the site shows a clear message instead of other prices.

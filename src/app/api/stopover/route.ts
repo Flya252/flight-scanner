@@ -1,7 +1,8 @@
 import type { NextRequest } from 'next/server';
 import { parseAirportList, placesFor } from '@/lib/airports';
-import { findStopovers } from '@/lib/stopover';
-import { getProvider, isDemo } from '@/lib/server/env';
+import { todayIn } from '@/lib/dates';
+import { findStopovers } from '@/lib/google';
+import { getGoogle } from '@/lib/server/env';
 import { int, str } from '@/lib/server/params';
 import { errorResponse } from '@/lib/server/respond';
 import { InputError } from '@/lib/types';
@@ -21,13 +22,14 @@ export async function GET(req: NextRequest) {
         destination: one(sp, 'to'),
         departDate: str(sp, 'depart')!,
         arriveBy: str(sp, 'arriveBy')!,
-        flexDays: int(sp, 'flex', 0),
         minNights: int(sp, 'minNights', 2),
         maxNights: int(sp, 'maxNights', 5),
+        today: todayIn('Australia/Brisbane'),
       },
-      getProvider(),
+      getGoogle(),
     );
-    return Response.json({ ...result, places: placesFor(result.options.flatMap((o) => [o.hub, o.leg1.origin, o.leg2.destination])), demo: isDemo() });
+    const codes = result.options.flatMap((o) => [o.hub, o.leg1.origin, o.leg1.destination, o.leg2.origin, o.leg2.destination, ...(o.leg2.legs ?? []).flatMap((l) => [l.from, l.to])]);
+    return Response.json({ ...result, errors: [], places: placesFor(codes) });
   } catch (e) {
     return errorResponse(e);
   }

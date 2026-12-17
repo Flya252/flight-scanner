@@ -6,8 +6,11 @@ Personal flight search for Brisbane-based trips, with three things Skyscanner do
 - **Explore**: every destination from your airport(s) over the next 30, 60 or 90 days, cheapest first.
 - **Stopover finder**: keep your leave and arrive-by dates and find a cheap city to stop in on the way.
 
-Prices come from the free Travelpayouts (Aviasales) data API and are "found recently" (cached).
-A **Check live price** button uses SerpApi's Google Flights API (free 250 searches/month) on demand.
+Every search is a live Google Flights search through SerpApi (free plan: 250 searches a month).
+When they run out, the site says so until the plan renews. Each search uses:
+- Search: 1 per day searched (± 1 day = 3). To: Everywhere: 1 per From airport.
+- Explore: 1 per From airport. Stopover: 4 (1 explore + 3 second flights).
+- "Compare booking sites" on a flight: 1. The same search within 30 minutes is free.
 
 Design: `docs/flight-scanner-design.md`.
 
@@ -15,14 +18,11 @@ Design: `docs/flight-scanner-design.md`.
 
 | Name | What | Without it |
 |---|---|---|
-| `TRAVELPAYOUTS_TOKEN` | Travelpayouts API token (free account) | Demo prices are shown |
-| `SERPAPI_KEY` | SerpApi key (free plan) | Live price button is disabled |
-| `TRAVELPAYOUTS_MARKER` | Your Travelpayouts partner ID, added to every Aviasales booking link so you earn commission | Links work, no commission |
+| `SERPAPI_KEY` | SerpApi key (free plan) | Searches show a set-up message |
 | `APP_PASSCODE` | Passcode to open the site (leave unset for a public site) | Site is open to anyone |
-| `DEMO_DATA=1` | Force demo prices | |
 
 Never commit these. Locally put them in `.dev.vars` (git-ignored). On Cloudflare:
-`npx wrangler secret put TRAVELPAYOUTS_TOKEN` (and the others).
+`npx wrangler secret put SERPAPI_KEY` (and `APP_PASSCODE` if wanted).
 
 ## Develop
 
@@ -44,8 +44,8 @@ Dashboard settings (Workers & Pages → Create → Import a repository):
 - Root directory: `/`
 
 Secrets: Worker → Settings → Variables and Secrets → Add → type **Secret**:
-`TRAVELPAYOUTS_TOKEN`, `TRAVELPAYOUTS_MARKER`, `SERPAPI_KEY`, and optionally `APP_PASSCODE`.
-Live checks stop when SerpApi's free monthly quota runs out, so they never cost money.
+`SERPAPI_KEY`, and optionally `APP_PASSCODE`.
+Searches stop when SerpApi's free monthly quota runs out, so they never cost money.
 
 Manual deploy instead: `CLOUDFLARE_API_TOKEN=... npm run deploy`.
 

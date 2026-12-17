@@ -1,35 +1,34 @@
 // Test helpers shared by unit tests.
-import type { FareOption, FareProvider, FareQuery } from './types';
+import type { Google } from './google';
+import type { ExploreHit } from './providers/serpapi';
+import type { FareOption } from './types';
 
 export function fare(origin: string, destination: string, date: string, price: number, extra: Partial<FareOption> = {}): FareOption {
   return {
     id: `${origin}|${destination}|${date}|${price}`,
-    source: 'cached',
+    source: 'live',
     origin,
     destination,
-    departAt: `${date}T08:00:00+10:00`,
+    departAt: `${date}T08:00`,
     price,
-    airline: 'QF',
+    airline: 'Qantas',
     stops: 0,
-    bookingUrl: 'https://example.com',
+    bookingUrl: 'https://www.google.com/travel/flights',
     ...extra,
   };
 }
 
-export function fakeProvider(fares: FareOption[], fail: string[] = []) {
-  const calls: FareQuery[] = [];
-  const p: FareProvider = {
-    async pricesForDates(q) {
-      calls.push(q);
-      if (fail.includes(`${q.origin}-${q.destination}`)) throw new Error('boom');
-      return fares.filter(
-        (f) =>
-          f.origin === q.origin &&
-          (!q.destination || f.destination === q.destination) &&
-          f.departAt.startsWith(q.departMonthOrDate),
-      );
-    },
-  };
-  return { p, calls };
+export function hit(destination: string, price: number, departDate: string, extra: Partial<ExploreHit> = {}): ExploreHit {
+  return { destination, city: destination, country: '', price, departDate, ...extra };
 }
 
+/** A fake Google that records calls. */
+export function fakeGoogle(opts: { left?: number; flights?: (p: Parameters<Google['flights']>[0]) => FareOption[]; explore?: (p: Parameters<Google['explore']>[0]) => ExploreHit[] } = {}) {
+  const calls = { flights: [] as Parameters<Google['flights']>[0][], explore: [] as Parameters<Google['explore']>[0][] };
+  const g: Google = {
+    left: async () => opts.left ?? 100,
+    flights: async (p) => (calls.flights.push(p), opts.flights?.(p) ?? []),
+    explore: async (p) => (calls.explore.push(p), opts.explore?.(p) ?? []),
+  };
+  return { g, calls };
+}

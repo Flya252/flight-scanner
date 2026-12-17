@@ -15,8 +15,7 @@ import { PageHero, Skeleton, EmptyState } from '@/components/PageHero';
 import { Icon } from '@/components/Icon';
 import Link from 'next/link';
 
-type LiveStatus = { state: 'live'; searchesLeft: number } | { state: 'quota' | 'off' | 'error'; message: string };
-type Resp = { results: FareOption[]; errors: PairError[]; places: Record<string, Place>; demo: boolean; live?: LiveStatus };
+type Resp = { results: FareOption[]; errors: PairError[]; places: Record<string, Place> };
 const split = (s: string | null) => (s ? s.split(',').filter(Boolean) : []);
 
 function SearchPage() {
@@ -26,7 +25,7 @@ function SearchPage() {
   const [to, setTo] = useState<string[]>(split(sp.get('to')));
   const [depart, setDepart] = useState(sp.get('depart') ?? plusDays(14));
   const [ret, setRet] = useState(sp.get('return') ?? '');
-  const [flex, setFlex] = useState(Number(sp.get('flex') ?? 0));
+  const [flex, setFlex] = useState(Math.min(Number(sp.get('flex') ?? 0), 1));
   const [direct, setDirect] = useState(sp.get('direct') === '1');
 
   const [formError, setError] = useState<string | null>(null);
@@ -86,7 +85,7 @@ function SearchPage() {
             <DateInput label={<>Return <em>optional</em></>} value={ret} min={depart} onChange={setRet} optional placeholder="One way" rangeStart={depart} />
             <label className="field"><span>Flexible</span>
               <select value={flex} onChange={(e) => setFlex(Number(e.target.value))}>
-                <option value={0}>Exact dates</option><option value={1}>± 1 day</option><option value={2}>± 2 days</option><option value={3}>± 3 days</option>
+                <option value={0}>Exact dates</option><option value={1}>± 1 day</option>
               </select>
             </label>
             <ToggleField label="Direct only" checked={direct} onChange={setDirect} />
@@ -101,19 +100,12 @@ function SearchPage() {
 
       <div className="container page-body">
         {error && <p className="alert error-box">{error}</p>}
-        {data?.demo && <p className="alert"><Icon name="info" size={16} />Demo data: these prices are made up until the Travelpayouts key is added.</p>}
         {data && data.errors.length > 0 && (
           <p className="alert">Couldn&apos;t load {data.errors.map((e) => e.pair).join(', ')}. Showing the rest.</p>
         )}
 
-        {data?.live?.state === 'live' && (
-          <p className="alert info"><Icon name="bolt" size={16} />Live Google Flights prices for {fmtDate(searched.depart)}{searchedFlex ? ', plus saved prices for the nearby days' : ''}.</p>
-        )}
-        {data?.live && data.live.state !== 'live' && data.live.state !== 'off' && (
-          <p className="alert"><Icon name="info" size={16} />{data.live.state === 'quota' ? data.live.message : `Live prices didn't load (${data.live.message}), so these are saved prices.`}</p>
-        )}
         {data && everywhere && (
-          <p className="alert info"><Icon name="globe" size={16} />Showing the cheapest flight to each place. Where there&apos;s nothing on your dates, we show the closest day within a week.</p>
+          <p className="alert info"><Icon name="globe" size={16} />The cheapest flight Google found to each place on your date.</p>
         )}
         {data && (
           <div className="toolbar">
@@ -146,7 +138,7 @@ function SearchPage() {
               </>
             ) : undefined} />)}
           {data && !shown.length && !loading && (
-            <EmptyState title="No recent prices for this search">Try flexible dates, more airports, or a live price check.</EmptyState>
+            <EmptyState title="Google Flights found nothing for this search">Try ± 1 day, more airports, or another date.</EmptyState>
           )}
         </div>
 

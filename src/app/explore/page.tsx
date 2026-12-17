@@ -25,7 +25,7 @@ const tint = (code: string) => {
 };
 
 type Dest = { destination: string; cheapest: FareOption; fareCount: number };
-type Resp = { destinations: Dest[]; errors: PairError[]; places: Record<string, Place>; demo: boolean };
+type Resp = { destinations: Dest[]; errors: PairError[]; places: Record<string, Place> };
 const WINDOWS = [30, 60, 90] as const;
 
 function ExplorePage() {
@@ -79,7 +79,6 @@ function ExplorePage() {
 
       <div className="container page-body">
         {error && <p className="alert error-box">{error}</p>}
-        {data?.demo && <p className="alert"><Icon name="info" size={16} />Demo data: these prices are made up until the Travelpayouts key is added.</p>}
         {data && data.errors.length > 0 && (
           <p className="alert">Couldn&apos;t load prices from {data.errors.map((e) => e.pair).join(', ')}. Showing the rest.</p>
         )}
@@ -90,7 +89,7 @@ function ExplorePage() {
             <div className="toolbar">
               <div className="toolbar-count">
                 <strong>{rows.length} destinations</strong>
-                <span className="muted"> · one way, prices found recently</span>
+                <span className="muted"> · one way, cheapest Google Flights prices</span>
               </div>
               <div className="filters">
                 <select className="pill" value={country} onChange={(e) => setCountry(e.target.value)} aria-label="Country">
@@ -102,7 +101,7 @@ function ExplorePage() {
             <div className={`dest-grid${loading ? ' dim' : ''}`}>
               {rows.map(({ destination, cheapest: f }, i) => {
                 const date = f.departAt.slice(0, 10);
-                const search = new URLSearchParams({ from: sp.get('from') ?? f.origin, to: destination, depart: date, flex: '3' });
+                const search = new URLSearchParams({ from: sp.get('from') ?? f.origin, to: destination, depart: date, flex: '1' });
                 return (
                   <Link key={destination} href={`/?${search}`} className="dest">
                     <div className="dest-top" style={{ background: tint(destination) }}>

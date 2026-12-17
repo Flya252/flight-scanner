@@ -1,24 +1,19 @@
 import type { NextRequest } from 'next/server';
 import { parseAirportList, placesFor } from '@/lib/airports';
 import { todayIn } from '@/lib/dates';
-import { explore, type ExploreDays } from '@/lib/explore';
-import { getProvider, isDemo } from '@/lib/server/env';
+import { exploreWindow } from '@/lib/google';
+import { getGoogle } from '@/lib/server/env';
 import { bool, int, str } from '@/lib/server/params';
 import { errorResponse } from '@/lib/server/respond';
 
 export async function GET(req: NextRequest) {
   try {
     const sp = req.nextUrl.searchParams;
-    const result = await explore(
-      {
-        origins: parseAirportList(str(sp, 'from')!),
-        days: int(sp, 'days', 30) as ExploreDays,
-        today: todayIn('Australia/Brisbane'),
-        directOnly: bool(sp, 'direct'),
-      },
-      getProvider(),
+    const destinations = await exploreWindow(
+      { origins: parseAirportList(str(sp, 'from')!), days: int(sp, 'days', 30), today: todayIn('Australia/Brisbane'), directOnly: bool(sp, 'direct') },
+      getGoogle(),
     );
-    return Response.json({ ...result, places: placesFor(result.destinations.flatMap((d) => [d.destination, d.cheapest.origin])), demo: isDemo() });
+    return Response.json({ destinations, errors: [], places: placesFor(destinations.flatMap((d) => [d.destination, d.cheapest.origin])) });
   } catch (e) {
     return errorResponse(e);
   }

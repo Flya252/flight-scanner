@@ -1,6 +1,6 @@
 export type FareOption = {
   id: string;
-  source: 'cached' | 'live';
+  source: 'live';
   origin: string;
   destination: string;
   departAt: string;
@@ -12,7 +12,6 @@ export type FareOption = {
   durationMin?: number;
   bookingUrl: string;
   /** Secondary link, e.g. Google Flights for live prices. */
-  altUrl?: string;
   foundAt?: string;
   /** Live (Google Flights) extras. */
   airlineLogo?: string;
@@ -55,21 +54,6 @@ export type BookingOption = {
   postData?: string;
   phone?: string;
 };
-
-export interface FareQuery {
-  origin: string;
-  destination?: string;
-  /** YYYY-MM or YYYY-MM-DD */
-  departMonthOrDate: string;
-  returnMonthOrDate?: string;
-  oneWay: boolean;
-  direct?: boolean;
-  limit?: number;
-}
-
-export interface FareProvider {
-  pricesForDates(q: FareQuery): Promise<FareOption[]>;
-}
 
 export type PairError = { pair: string; message: string };
 

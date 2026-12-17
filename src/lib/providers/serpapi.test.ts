@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import fixture from './__fixtures__/serp-flights.json';
-import { bookingOptions, buildLiveUrl, liveCheck, searchesLeft } from './serpapi';
+import { bookingOptions, buildExploreUrl, buildLiveUrl, exploreDestinations, liveCheck, searchesLeft } from './serpapi';
 import { ProviderError } from './errors';
 
 const fetchOf = (body: unknown, status = 200) =>
@@ -62,5 +62,28 @@ describe('serpapi booking options', () => {
     const opts = await bookingOptions('tok', { origins: ['BNE'], destination: 'SYD', departDate: '2027-01-10' }, 'k', fetchOf(body));
     expect(opts.map((o) => [o.seller, o.price])).toEqual([['Gotogate', 180], ['Qantas', 210]]);
     expect(opts[1]).toMatchObject({ isAirline: true, logos: ['q.png'], postData: 'u=abc&x=1', title: 'Economy' });
+  });
+});
+
+describe('serpapi explore', () => {
+  it('builds a one-way explore request for a date', () => {
+    const q = new URL(buildExploreUrl({ origin: 'BNE', outboundDate: '2027-02-01' }, 'k')).searchParams;
+    expect(q.get('engine')).toBe('google_travel_explore');
+    expect(q.get('type')).toBe('2');
+    expect(q.get('outbound_date')).toBe('2027-02-01');
+    expect(q.has('month')).toBe(false);
+  });
+  it('maps destinations cheapest first, skipping ones without a price', async () => {
+    const body = { destinations: [
+      { name: 'Sydney', country: 'Australia', destination_airport: { code: 'SYD' }, start_date: '2027-02-01', flight_price: 120, number_of_stops: 0, airline: 'Qantas', flight_duration: 90, link: 'https://g' },
+      { name: 'Perth', country: 'Australia', destination_airport: { code: 'PER' }, start_date: '2027-02-02', flight_price: 99 },
+      { name: 'Nowhere', destination_airport: { code: 'XXX' } },
+    ] };
+    const r = await exploreDestinations({ origin: 'BNE', month: 0 }, 'k', fetchOf(body));
+    expect(r.map((h) => [h.destination, h.price])).toEqual([['PER', 99], ['SYD', 120]]);
+    expect(r[1]).toMatchObject({ city: 'Sydney', stops: 0, airline: 'Qantas', link: 'https://g' });
+  });
+  it('treats "no results" from Google as an empty list', async () => {
+    expect(await liveCheck({ origins: ['BNE'], destination: 'SYD', departDate: '2027-01-10' }, 'k', fetchOf({ error: "Google Flights hasn't returned any results for this query." }))).toEqual([]);
   });
 });

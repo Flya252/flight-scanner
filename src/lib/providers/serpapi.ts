@@ -86,7 +86,8 @@ export async function liveCheck(p: LiveParams, apiKey: string, fetchFn: typeof f
     other_flights?: Itin[];
     search_metadata?: { google_flights_url?: string };
   };
-  if (!res.ok || body.error) throw new ProviderError(`Live price check failed: ${body.error ?? `HTTP ${res.status}`}`);
+  if (body.error && /hasn't returned any results/i.test(body.error)) return [];
+  if (!res.ok || body.error) throw new ProviderError(`Google Flights search failed: ${body.error ?? `HTTP ${res.status}`}`);
   const url = body.search_metadata?.google_flights_url ?? 'https://www.google.com/travel/flights';
   return [...(body.best_flights ?? []), ...(body.other_flights ?? [])]
     .filter((it) => it.flights?.length && typeof it.price === 'number')
@@ -146,6 +147,91 @@ export async function bookingOptions(
       phone: s.booking_phone,
     }))
     .sort((a, b) => (a.price ?? 1e9) - (b.price ?? 1e9));
+}
+
+export type ExploreParams = {
+  /** Airport code(s), comma separated. */
+  origin: string;
+  /** Exact outbound date, or omit and give `month` (1-12, 0 = next six months). */
+  outboundDate?: string;
+  returnDate?: string;
+  month?: number;
+};
+
+/** One cheapest flight per destination, from Google Travel Explore. */
+export type ExploreHit = {
+  destination: string;
+  city: string;
+  country: string;
+  price: number;
+  departDate: string;
+  returnDate?: string;
+  airline?: string;
+  airlineCode?: string;
+  stops?: number;
+  durationMin?: number;
+  thumbnail?: string;
+  link?: string;
+};
+
+export function buildExploreUrl(p: ExploreParams, apiKey: string): string {
+  const u = new URL(SEARCH);
+  const q = u.searchParams;
+  q.set('engine', 'google_travel_explore');
+  q.set('departure_id', p.origin);
+  if (p.returnDate) {
+    q.set('type', '1');
+    if (p.outboundDate) q.set('outbound_date', p.outboundDate);
+    q.set('return_date', p.returnDate);
+  } else {
+    q.set('type', '2');
+    if (p.outboundDate) q.set('outbound_date', p.outboundDate);
+  }
+  if (!p.outboundDate && p.month !== undefined) q.set('month', String(p.month));
+  q.set('currency', 'AUD');
+  q.set('gl', 'au');
+  q.set('hl', 'en');
+  q.set('api_key', apiKey);
+  return u.toString();
+}
+
+type ExploreDest = {
+  name?: string;
+  country?: string;
+  thumbnail?: string;
+  destination_airport?: { code?: string };
+  start_date?: string;
+  end_date?: string;
+  flight_price?: number;
+  flight_duration?: number;
+  number_of_stops?: number;
+  airline?: string;
+  airline_code?: string;
+  link?: string;
+};
+
+export async function exploreDestinations(p: ExploreParams, apiKey: string, fetchFn: typeof fetch = fetch): Promise<ExploreHit[]> {
+  const res = await fetchFn(buildExploreUrl(p, apiKey));
+  const body = (await res.json().catch(() => ({}))) as { error?: string; destinations?: ExploreDest[] };
+  if (!res.ok || (body.error && !/hasn't returned any results/i.test(body.error)))
+    throw new ProviderError(`Google explore search failed: ${body.error ?? `HTTP ${res.status}`}`);
+  return (body.destinations ?? [])
+    .filter((d) => d.destination_airport?.code && typeof d.flight_price === 'number' && d.start_date)
+    .map((d) => ({
+      destination: d.destination_airport!.code!,
+      city: d.name ?? d.destination_airport!.code!,
+      country: d.country ?? '',
+      price: d.flight_price!,
+      departDate: d.start_date!,
+      returnDate: p.returnDate ? d.end_date : undefined,
+      airline: d.airline,
+      airlineCode: d.airline_code,
+      stops: d.number_of_stops,
+      durationMin: d.flight_duration,
+      thumbnail: d.thumbnail,
+      link: d.link,
+    }))
+    .sort((a, b) => a.price - b.price);
 }
 
 export async function searchesLeft(apiKey: string, fetchFn: typeof fetch = fetch): Promise<number> {
