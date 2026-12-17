@@ -151,7 +151,7 @@ function CountryGrid({ groups, places, directOnly, render }: {
               <span className="country-info">
                 <span className="country-name">{c.country}</span>
                 <span className="country-row">
-                  <span className="muted">Flights from</span>
+                  <span className="muted">{best.f.assumedReturn ? 'Return flights from' : 'Flights from'}</span>
                   <strong className="country-price">{money(c.cheapest)}</strong>
                 </span>
                 <span className="country-row small">

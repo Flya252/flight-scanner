@@ -1,3 +1,4 @@
+import { addDays } from '../dates';
 import type { BookingOption, FareOption, Layover, Leg } from '../types';
 import { ProviderError } from './errors';
 
@@ -160,11 +161,14 @@ export async function bookingOptions(
 export type ExploreParams = {
   /** Airport code(s), comma separated. */
   origin: string;
-  /** Exact outbound date, or omit and give `month` (1-12, 0 = next six months). */
-  outboundDate?: string;
+  /** Exact outbound date. Google's explore only answers return trips on exact dates (Dec 2026). */
+  outboundDate: string;
+  /** Omit for one-way: we then ask for a return a week later and mark the hits as return prices. */
   returnDate?: string;
-  month?: number;
 };
+
+/** Days until the assumed return when explore is used for a one-way trip. */
+export const EXPLORE_ASSUMED_STAY = 7;
 
 /** One cheapest flight per destination, from Google Travel Explore. */
 export type ExploreHit = {
@@ -180,6 +184,8 @@ export type ExploreHit = {
   durationMin?: number;
   thumbnail?: string;
   link?: string;
+  /** The price is for a return trip we assumed (the search was one-way). */
+  assumedReturn?: boolean;
 };
 
 export function buildExploreUrl(p: ExploreParams, apiKey: string): string {
@@ -187,15 +193,10 @@ export function buildExploreUrl(p: ExploreParams, apiKey: string): string {
   const q = u.searchParams;
   q.set('engine', 'google_travel_explore');
   q.set('departure_id', p.origin);
-  if (p.returnDate) {
-    q.set('type', '1');
-    if (p.outboundDate) q.set('outbound_date', p.outboundDate);
-    q.set('return_date', p.returnDate);
-  } else {
-    q.set('type', '2');
-    if (p.outboundDate) q.set('outbound_date', p.outboundDate);
-  }
-  if (!p.outboundDate && p.month !== undefined) q.set('month', String(p.month));
+  // One-way explore returns nothing at all, so always ask for a return trip.
+  q.set('type', '1');
+  q.set('outbound_date', p.outboundDate);
+  q.set('return_date', p.returnDate ?? addDays(p.outboundDate, EXPLORE_ASSUMED_STAY));
   q.set('currency', 'AUD');
   q.set('gl', 'au');
   q.set('hl', 'en');
@@ -232,7 +233,8 @@ export async function exploreDestinations(p: ExploreParams, apiKey: string, fetc
       country: d.country ?? '',
       price: d.flight_price!,
       departDate: d.start_date!,
-      returnDate: p.returnDate ? d.end_date : undefined,
+      returnDate: d.end_date,
+      assumedReturn: !p.returnDate || undefined,
       airline: d.airline,
       airlineCode: d.airline_code,
       stops: d.number_of_stops,

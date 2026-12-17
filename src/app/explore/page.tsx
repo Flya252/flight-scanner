@@ -57,8 +57,9 @@ function ExplorePage() {
   };
 
   const places = data?.places ?? {};
-  const countries = [...new Set((data?.destinations ?? []).map((d) => places[d.destination]?.country).filter(Boolean))].sort() as string[];
-  const rows = (data?.destinations ?? []).filter((d) => !country || places[d.destination]?.country === country);
+  const countryOf = (d: Dest) => places[d.destination]?.country ?? d.cheapest.destCountry ?? '';
+  const countries = [...new Set((data?.destinations ?? []).map(countryOf).filter(Boolean))].sort();
+  const rows = (data?.destinations ?? []).filter((d) => !country || countryOf(d) === country);
 
   return (
     <>
@@ -102,7 +103,7 @@ function ExplorePage() {
             <div className="toolbar">
               <div className="toolbar-count">
                 <strong>{rows.length} destinations</strong>
-                <span className="muted"> · one way, cheapest Google Flights prices</span>
+                <span className="muted"> · cheapest one-week return trips. Tap a place for one-way prices.</span>
               </div>
               <div className="filters">
                 <select className="pill" value={country} onChange={(e) => setCountry(e.target.value)} aria-label="Country">
@@ -118,22 +119,23 @@ function ExplorePage() {
                 return (
                   <Link key={destination} href={`/?${search}`} className="dest">
                     <div className="dest-top" style={{ background: tint(destination) }}>
+                      {f.image && <img src={f.image} alt="" loading="lazy" className="dest-img" />}
                       <span className="dest-code">{destination}</span>
                       {i === 0 && !country && <span className="ribbon light">Cheapest</span>}
                     </div>
                     <div className="dest-body">
                       <div className="dest-head">
                         <div>
-                          <div className="dest-city">{places[destination]?.city ?? destination}</div>
-                          <div className="muted small">{places[destination]?.country ?? ''}</div>
+                          <div className="dest-city">{places[destination]?.city ?? f.destCity ?? destination}</div>
+                          <div className="muted small">{countryOf({ destination, cheapest: f, fareCount: 1 })}</div>
                         </div>
                         <div className="dest-price"><span className="muted small">from</span>{money(f.price)}</div>
                       </div>
                       <div className="dest-meta small muted">
-                        <span><Icon name="calendar" size={13} />{fmtDate(f.departAt)}</span>
+                        <span><Icon name="calendar" size={13} />{fmtDate(f.departAt)}{f.returnAt ? ` – ${fmtDate(f.returnAt)}` : ''}</span>
                         <span>{airlineName(f.airline)} · {stopsLabel(f.stops)} · from {f.origin}</span>
                       </div>
-                      <span className="dest-cta">See dates <Icon name="arrow" size={15} /></span>
+                      <span className="dest-cta">See one-way flights <Icon name="arrow" size={15} /></span>
                     </div>
                   </Link>
                 );

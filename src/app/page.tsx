@@ -106,7 +106,7 @@ function SearchPage() {
         )}
 
         {data && everywhere && (
-          <p className="alert info"><Icon name="globe" size={16} />The cheapest flight to each place on your date, by country and city. Open a city to see every flight.</p>
+          <p className="alert info"><Icon name="globe" size={16} />{searched.ret ? 'The cheapest return trip to each place on your dates.' : 'Prices here are for a one-week return trip, as Google only gives return prices for Everywhere.'} Tap a country, then &quot;See every flight&quot; for exact {searched.ret ? '' : 'one-way '}prices.</p>
         )}
         {data && (
           <div className="toolbar">

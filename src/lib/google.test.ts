@@ -59,27 +59,18 @@ describe('searchEverywhere', () => {
 });
 
 describe('exploreWindow', () => {
-  it('uses the month for 30 days and keeps only trips inside the window', async () => {
+  it('checks 5 dates across longer windows and keeps only trips inside it', async () => {
     const { g, calls } = fakeGoogle({ explore: () => [hit('SYD', 100, '2027-01-20'), hit('PER', 90, '2027-02-15')] });
     const r = await exploreWindow({ origins: ['BNE'], days: 30, today }, g);
-    expect(calls.explore[0].month).toBe(1);
+    expect(calls.explore.map((c) => c.outboundDate)).toEqual(['2027-01-02', '2027-01-08', '2027-01-14', '2027-01-20', '2027-01-26']);
     expect(r.map((d) => d.destination)).toEqual(['SYD']);
   });
 
-  it('asks about each day for short windows, and each month for up to two months', async () => {
+  it('asks about each day for short windows', async () => {
     const a = fakeGoogle();
     await exploreWindow({ origins: ['BNE'], days: 3, today }, a.g);
     expect(a.calls.explore.map((c) => c.outboundDate)).toEqual(['2027-01-01', '2027-01-02', '2027-01-03']);
-    const b = fakeGoogle();
-    await exploreWindow({ origins: ['BNE'], days: 45, today }, b.g);
-    expect(b.calls.explore.map((c) => c.month)).toEqual([1, 2]);
-    await expect(exploreWindow({ origins: ['BNE'], days: 0, today }, b.g)).rejects.toBeInstanceOf(InputError);
-  });
-
-  it('uses the next six months for 60 and 90 days', async () => {
-    const { g, calls } = fakeGoogle();
-    await exploreWindow({ origins: ['BNE'], days: 90, today }, g);
-    expect(calls.explore[0].month).toBe(0);
+    await expect(exploreWindow({ origins: ['BNE'], days: 0, today }, a.g)).rejects.toBeInstanceOf(InputError);
   });
 
   it('only allows 1 to 180 days', async () => {
@@ -89,16 +80,15 @@ describe('exploreWindow', () => {
 });
 
 describe('findStopovers', () => {
-  it('prices the first flight with one explore search and live-checks the cheapest few hubs', async () => {
+  it('ranks hubs with one explore search, then prices both one-way flights for the cheapest two', async () => {
     const { g, calls } = fakeGoogle({
       explore: () => [hit('SIN', 300, '2027-02-01'), hit('DXB', 600, '2027-02-01'), hit('KUL', 250, '2027-02-01'), hit('BKK', 280, '2027-02-01'), hit('SYD', 80, '2027-02-01')],
-      flights: (p) => [fare(p.origins[0], 'LHR', p.departDate, p.origins[0] === 'KUL' ? 700 : 500)],
+      flights: (p) => [fare(p.origins[0], p.destination.split(',')[0], p.departDate, p.origins[0] === 'KUL' ? 700 : 300)],
     });
     const r = await findStopovers({ origin: 'BNE', destination: 'LHR', departDate: '2027-02-01', arriveBy: '2027-02-10', minNights: 3, maxNights: 5, today }, g);
     expect(calls.explore).toHaveLength(1);
-    expect(calls.flights).toHaveLength(3);
-    expect(calls.flights[0].departDate).toBe('2027-02-04');
-    expect(r.options.map((o) => [o.hub, o.total, o.nights])).toEqual([['BKK', 780, 3], ['SIN', 800, 3], ['KUL', 950, 3]]);
+    expect(calls.flights).toHaveLength(4);
+    expect(r.options.map((o) => [o.hub, o.total, o.nights])).toEqual([['BKK', 600, 3], ['KUL', 1000, 3]]);
   });
 
   it('finds nothing when the stay would end after arrive-by', async () => {
@@ -114,10 +104,10 @@ describe('cachedGoogle', () => {
     const { g, calls } = fakeGoogle({ explore: () => [] });
     let t = 0;
     const c = cachedGoogle(g, 1000, () => t);
-    await c.explore({ origin: 'BNE', month: 0 });
-    await c.explore({ origin: 'BNE', month: 0 });
+    await c.explore({ origin: 'BNE', outboundDate: '2027-01-05' });
+    await c.explore({ origin: 'BNE', outboundDate: '2027-01-05' });
     t = 2000;
-    await c.explore({ origin: 'BNE', month: 0 });
+    await c.explore({ origin: 'BNE', outboundDate: '2027-01-05' });
     expect(calls.explore).toHaveLength(2);
   });
 });

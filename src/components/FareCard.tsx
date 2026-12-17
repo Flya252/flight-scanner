@@ -95,7 +95,7 @@ export function FareCard({
       <div className="fare-side">
         <div className="price-block">
           <div className="price">{money(f.price)}</div>
-          <SourceBadge />
+          {f.assumedReturn ? <span className="badge" title="Google only gives return prices for this view">Return trip price</span> : <SourceBadge />}
         </div>
         <div className="fare-actions">
           {extra}

@@ -66,12 +66,12 @@ describe('serpapi booking options', () => {
 });
 
 describe('serpapi explore', () => {
-  it('builds a one-way explore request for a date', () => {
+  it('asks explore for a return trip a week later when the search is one-way (one-way explore returns nothing)', () => {
     const q = new URL(buildExploreUrl({ origin: 'BNE', outboundDate: '2027-02-01' }, 'k')).searchParams;
     expect(q.get('engine')).toBe('google_travel_explore');
-    expect(q.get('type')).toBe('2');
+    expect(q.get('type')).toBe('1');
     expect(q.get('outbound_date')).toBe('2027-02-01');
-    expect(q.has('month')).toBe(false);
+    expect(q.get('return_date')).toBe('2027-02-08');
   });
   it('maps destinations cheapest first, skipping ones without a price', async () => {
     const body = { destinations: [
@@ -79,7 +79,7 @@ describe('serpapi explore', () => {
       { name: 'Perth', country: 'Australia', destination_airport: { code: 'PER' }, start_date: '2027-02-02', flight_price: 99 },
       { name: 'Nowhere', destination_airport: { code: 'XXX' } },
     ] };
-    const r = await exploreDestinations({ origin: 'BNE', month: 0 }, 'k', fetchOf(body));
+    const r = await exploreDestinations({ origin: 'BNE', outboundDate: '2027-02-01' }, 'k', fetchOf(body));
     expect(r.map((h) => [h.destination, h.price])).toEqual([['PER', 99], ['SYD', 120]]);
     expect(r[1]).toMatchObject({ city: 'Sydney', stops: 0, airline: 'Qantas', link: 'https://g' });
   });

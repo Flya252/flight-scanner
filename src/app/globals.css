@@ -599,3 +599,7 @@ button.book:disabled { opacity: 0.7; cursor: progress; }
 @media (max-width: 380px) { .country-grid { grid-template-columns: 1fr; } }
 .sheet, .sheet-body, .sheet-body > *, .city-group, .city-group > .results { min-width: 0; }
 .sheet { max-width: 100%; }
+.dest-top { height: 110px; overflow: hidden; }
+.dest-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.dest-top > :not(.dest-img) { position: relative; z-index: 1; }
+.dest-top .dest-code { text-shadow: 0 1px 6px rgba(0, 0, 0, 0.5); }

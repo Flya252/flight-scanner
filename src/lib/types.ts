@@ -15,6 +15,8 @@ export type FareOption = {
   /** Destination city and country when the airport isn't in our list (Google explore results). */
   destCity?: string;
   destCountry?: string;
+  /** The price is a return trip Google assumed (one week), not one-way. */
+  assumedReturn?: boolean;
   /** Picture of the destination (Google explore results). */
   image?: string;
   /** Live (Google Flights) extras. */
