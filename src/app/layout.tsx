@@ -22,10 +22,6 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
         <footer className="footer">
           <div className="container footer-inner">
             <Logo />
-            <p>
-              Prices come from recent searches and can change. When you book through links on this site we may earn a
-              small commission from the travel company. It doesn&apos;t change the price you pay.
-            </p>
           </div>
         </footer>
       </body>
