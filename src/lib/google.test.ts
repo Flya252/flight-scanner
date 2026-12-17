@@ -121,3 +121,13 @@ describe('cachedGoogle', () => {
     expect(calls.explore).toHaveLength(2);
   });
 });
+
+describe('findStopovers fallback', () => {
+  it('checks the most direct hubs with Google Flights when explore finds nothing', async () => {
+    const { g, calls } = fakeGoogle({ explore: () => [], flights: (p) => [fare(p.origins[0], p.destination.split(',')[0], p.departDate, 100)] });
+    const r = await findStopovers({ origin: 'MAD', destination: 'OTP', departDate: '2027-01-20', arriveBy: '2027-01-28', minNights: 2, maxNights: 4, today }, g);
+    expect(calls.flights.length).toBeGreaterThan(0);
+    expect(r.options.length).toBeGreaterThan(0);
+    expect(r.options[0].total).toBe(200);
+  });
+});

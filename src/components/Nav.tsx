@@ -3,6 +3,8 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Logo } from './Logo';
 import { Icon, type IconName } from './Icon';
+import { Suspense } from 'react';
+import { UsageBadge } from './UsageBadge';
 
 const LINKS: { href: string; label: string; icon: IconName }[] = [
   { href: '/', label: 'Search', icon: 'search' },
@@ -28,6 +30,7 @@ export function Nav() {
               </Link>
             ))}
           </nav>
+          <Suspense fallback={null}><UsageBadge /></Suspense>
         </div>
       </header>
       <nav className="tabbar" aria-label="Main">

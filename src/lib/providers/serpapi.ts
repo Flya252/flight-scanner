@@ -65,6 +65,9 @@ export function googleFlightsLink(from: string, to: string, depart: string, ret?
   return `https://www.google.com/travel/flights?hl=en&gl=au&curr=AUD&q=${encodeURIComponent(q)}`;
 }
 
+/** Google's ways of saying nothing was found: shown as an empty result, not an error. */
+const NO_RESULTS = /hasn't returned any results|empty results|no results/i;
+
 export function buildLiveUrl(p: LiveParams, apiKey: string): string {
   const u = new URL(SEARCH);
   const q = u.searchParams;
@@ -92,7 +95,7 @@ export async function liveCheck(p: LiveParams, apiKey: string, fetchFn: typeof f
     other_flights?: Itin[];
     search_metadata?: { google_flights_url?: string };
   };
-  if (body.error && /hasn't returned any results/i.test(body.error)) return [];
+  if (body.error && NO_RESULTS.test(body.error)) return [];
   if (!res.ok || body.error) throw new ProviderError(`Google Flights search failed: ${body.error ?? `HTTP ${res.status}`}`);
   return [...(body.best_flights ?? []), ...(body.other_flights ?? [])]
     .filter((it) => it.flights?.length && typeof it.price === 'number')
@@ -218,7 +221,8 @@ type ExploreDest = {
 export async function exploreDestinations(p: ExploreParams, apiKey: string, fetchFn: typeof fetch = fetch): Promise<ExploreHit[]> {
   const res = await fetchFn(buildExploreUrl(p, apiKey));
   const body = (await res.json().catch(() => ({}))) as { error?: string; destinations?: ExploreDest[] };
-  if (!res.ok || (body.error && !/hasn't returned any results/i.test(body.error)))
+  if (body.error && NO_RESULTS.test(body.error)) return [];
+  if (!res.ok || body.error)
     throw new ProviderError(`Google explore search failed: ${body.error ?? `HTTP ${res.status}`}`);
   return (body.destinations ?? [])
     .filter((d) => d.destination_airport?.code && typeof d.flight_price === 'number' && d.start_date)
@@ -246,4 +250,18 @@ export async function searchesLeft(apiKey: string, fetchFn: typeof fetch = fetch
   if (!res.ok) throw new ProviderError(`SerpApi account check failed: HTTP ${res.status}`);
   const body = (await res.json()) as { plan_searches_left?: number; total_searches_left?: number };
   return body.total_searches_left ?? body.plan_searches_left ?? 0;
+}
+
+export type Usage = { used: number; left: number; total: number };
+
+/** This month's SerpApi searches: used, left and the plan's total. Free: the account API uses no search. */
+export async function accountUsage(apiKey: string, fetchFn: typeof fetch = fetch): Promise<Usage> {
+  const u = new URL(ACCOUNT);
+  u.searchParams.set('api_key', apiKey);
+  const res = await fetchFn(u.toString());
+  if (!res.ok) throw new ProviderError(`SerpApi account check failed: HTTP ${res.status}`);
+  const b = (await res.json()) as { this_month_usage?: number; searches_per_month?: number; plan_searches_left?: number; total_searches_left?: number };
+  const left = b.total_searches_left ?? b.plan_searches_left ?? 0;
+  const used = b.this_month_usage ?? 0;
+  return { used, left, total: b.searches_per_month ?? used + left };
 }

@@ -136,6 +136,7 @@ function hitToFare(h: ExploreHit, origin: string): FareOption {
     airlineLogo: h.airlineCode ? `https://www.gstatic.com/flights/airline_logos/70px/${h.airlineCode}.png` : undefined,
     destCity: h.city || undefined,
     destCountry: h.country || undefined,
+    image: h.thumbnail || undefined,
   };
 }
 
@@ -199,6 +200,9 @@ export type StopoverParams = {
 export type StopoverOption = { hub: string; leg1: FareOption; leg2: FareOption; nights: number; total: number };
 /** Second flights checked live per search (each uses one search). */
 export const STOPOVER_LIVE_CHECKS = 3;
+/** Hubs checked with Google Flights when explore finds nothing (2 searches each). */
+export const STOPOVER_FALLBACK_HUBS = 2;
+const cheapest = (l: FareOption[]) => (l.length ? l.reduce((a, b) => (b.price < a.price ? b : a)) : undefined);
 
 /** Hubs roughly on the way (detour at most maxDetour x the direct distance), in priority order. */
 export function candidateHubs(origin: string, destination: string, hubs: readonly string[] = HUBS, maxDetour = 1.25): string[] {
@@ -241,6 +245,25 @@ export async function findStopovers(p: StopoverParams, g: Google): Promise<{ opt
   // Leave the hub after the fewest nights that still arrives by the arrive-by date.
   const leaveHub = addDays(p.departDate, p.minNights);
   if (leaveHub > p.arriveBy) return { options: [], hubsSearched: hubs };
+  // Google's explore sometimes has nothing for an airport. Then check the two most direct hubs with Google Flights.
+  if (!bestPerHub.size) {
+    const near = [...hubs]
+      .sort((a, b) => (distanceKm(p.origin, a)! + distanceKm(a, p.destination)!) - (distanceKm(p.origin, b)! + distanceKm(b, p.destination)!))
+      .slice(0, STOPOVER_FALLBACK_HUBS);
+    const found = await Promise.all(
+      near.map(async (hub) => {
+        const [first, second] = await Promise.all([
+          flightsForCities(g, [p.origin], [hub], { departDate: p.departDate }),
+          flightsForCities(g, [hub], [p.destination], { departDate: leaveHub }),
+        ]);
+        const leg1 = cheapest(first);
+        const leg2 = cheapest(second);
+        if (!leg1 || !leg2) return undefined;
+        return { hub, leg1, leg2, nights: daysBetween(p.departDate, leaveHub), total: leg1.price + leg2.price };
+      }),
+    );
+    return { options: found.filter((o): o is StopoverOption => !!o).sort((a, b) => a.total - b.total), hubsSearched: near };
+  }
   const top = [...bestPerHub].sort((a, b) => a[1].price - b[1].price).slice(0, STOPOVER_LIVE_CHECKS);
   const options = await Promise.all(
     top.map(async ([hub, h]) => {

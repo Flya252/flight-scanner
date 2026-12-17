@@ -88,7 +88,7 @@ h2 { font-size: 1.2rem; margin: 0; letter-spacing: -0.01em; }
 .tabbar { display: none; }
 @media (max-width: 640px) {
   .nav-links { display: none; }
-  .nav-inner { height: 56px; justify-content: center; }
+  .nav-inner { height: 56px; justify-content: space-between; }
   .tabbar {
     display: grid; grid-template-columns: repeat(3, 1fr);
     position: fixed; bottom: 0; left: 0; right: 0; z-index: 40;
@@ -370,8 +370,8 @@ a.feature:hover { transform: translateY(-2px); }
   .stop-head h2 { font-size: 1.2rem; }
   .stop-route { gap: 8px; }
   .toolbar { flex-direction: column; align-items: stretch; }
-  .filters { overflow-x: auto; flex-wrap: nowrap; padding-bottom: 4px; margin: 0 -14px; padding-left: 14px; padding-right: 14px; }
-  .filters > * { flex: none; }
+  .filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; min-width: 0; }
+  .filters > * { min-width: 0; width: 100%; text-overflow: ellipsis; padding-left: 10px; padding-right: 26px; font-size: 0.85rem; }
   .dest-grid { grid-template-columns: 1fr; gap: 12px; }
   .footer-inner { flex-direction: column; align-items: flex-start; gap: 12px; }
 }
@@ -465,7 +465,7 @@ button.primary { white-space: nowrap; }
 .hero-inner { z-index: 2; }
 
 /* ---------- Live flight details ---------- */
-.airline-logo { flex: none; width: 40px; height: 40px; border-radius: 12px; background: #fff; border: 1px solid var(--line); padding: 4px; object-fit: contain; }
+.airline-logo { flex: none; width: 40px; height: 40px; border-radius: 10px; background: #fff; padding: 0; border: 0; object-fit: contain; overflow: hidden; }
 .details { grid-column: 1 / -1; border-top: 1px dashed var(--line); margin: 0 -18px -18px; }
 .details-btn { width: 100%; border: 0; border-radius: 0 0 var(--radius) var(--radius); background: transparent; color: var(--brand); font-size: 0.88rem; min-height: 40px; }
 .details-btn:hover { background: var(--soft); }
@@ -474,7 +474,7 @@ button.primary { white-space: nowrap; }
 .details-body { padding: 4px 18px 18px; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
 .itin { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
 .itin-leg { display: flex; gap: 12px; }
-.itin-logo { flex: none; width: 28px; height: 28px; border-radius: 8px; background: #fff; border: 1px solid var(--line); padding: 2px; object-fit: contain; }
+.itin-logo { flex: none; width: 28px; height: 28px; border-radius: 7px; background: #fff; padding: 0; border: 0; object-fit: contain; overflow: hidden; }
 .itin-times { display: flex; flex-direction: column; gap: 4px; border-left: 2px dotted var(--line); padding-left: 12px; font-size: 0.92rem; }
 .itin-mid { padding: 2px 0; }
 .itin-layover { display: flex; align-items: center; gap: 6px; margin: 8px 0 0 40px; padding: 6px 10px; border-radius: 8px; background: var(--warn-bg); color: var(--warn); font-weight: 600; width: fit-content; }
@@ -536,3 +536,66 @@ button.book:disabled { opacity: 0.7; cursor: progress; }
 @media (max-width: 720px) {
   .seg { flex-wrap: wrap; }
 }
+
+/* Searches-left counter (top right) */
+.nav-links { margin-left: auto; }
+.usage {
+  display: flex; flex-direction: column; gap: 4px; margin-left: 14px; padding: 6px 12px; border-radius: 12px;
+  background: rgba(255, 255, 255, 0.08); color: #dbe4ff; font-size: 0.78rem; line-height: 1.1; min-width: 92px;
+}
+.usage strong { color: #fff; font-size: 0.95rem; }
+.usage-of { opacity: 0.8; }
+.usage-bar { display: block; height: 4px; border-radius: 4px; background: rgba(255, 255, 255, 0.15); overflow: hidden; }
+.usage-bar span { display: block; height: 100%; background: #4ade80; border-radius: 4px; }
+.usage.low .usage-bar span { background: #f97316; }
+.usage.low strong { color: #fdba74; }
+@media (max-width: 720px) { .usage { margin-left: 0; } }
+
+/* Everywhere: country picture cards */
+.country-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 18px; }
+.country-card {
+  display: flex; flex-direction: column; text-align: left; padding: 0; border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--card); color: var(--text); overflow: hidden; cursor: pointer; box-shadow: var(--shadow);
+  transition: transform 0.15s, box-shadow 0.15s; font: inherit;
+}
+.country-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
+.country-img { position: relative; display: block; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; }
+.country-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.country-tag {
+  position: absolute; left: 10px; bottom: 10px; display: inline-flex; align-items: center; gap: 4px;
+  background: rgba(10, 26, 63, 0.82); color: #fff; font-size: 0.78rem; font-weight: 600; padding: 4px 10px; border-radius: 999px;
+  backdrop-filter: blur(4px);
+}
+.country-info { width: 100%; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; padding: 14px 16px 16px; }
+.country-name { font-size: 1.2rem; font-weight: 700; }
+.country-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.country-price { font-size: 1.35rem; }
+
+/* Pop-up sheet */
+.sheet-backdrop {
+  position: fixed; inset: 0; z-index: 60; background: rgba(6, 12, 30, 0.55); display: flex; align-items: center; justify-content: center; padding: 24px;
+}
+.sheet {
+  background: var(--bg); color: var(--text); width: min(920px, 100%); max-height: 90vh; border-radius: var(--radius);
+  display: flex; flex-direction: column; overflow: hidden; box-shadow: var(--shadow-lg);
+}
+.sheet-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 18px 20px; background: var(--card); border-bottom: 1px solid var(--line); }
+.sheet-head h2 { margin: 0 0 2px; font-size: 1.4rem; }
+.sheet-close {
+  flex: none; width: 40px; height: 40px; border-radius: 999px; border: 1px solid var(--line); background: var(--soft);
+  color: var(--text); font-size: 1.5rem; line-height: 1; cursor: pointer;
+}
+.sheet-body { overflow-y: auto; padding: 18px 20px 28px; display: flex; flex-direction: column; gap: 22px; overscroll-behavior: contain; }
+@media (max-width: 720px) {
+  .country-grid { grid-template-columns: 1fr 1fr; gap: 12px; }
+  .country-info { padding: 10px 12px 12px; }
+  .country-name { font-size: 1rem; }
+  .country-price { font-size: 1.1rem; }
+  .country-tag { font-size: 0.68rem; left: 6px; bottom: 6px; padding: 3px 8px; }
+  .sheet-backdrop { padding: 0; align-items: flex-end; }
+  .sheet { max-height: 92vh; border-radius: 18px 18px 0 0; }
+  .sheet-body { padding: 14px 12px calc(24px + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 380px) { .country-grid { grid-template-columns: 1fr; } }
+.sheet, .sheet-body, .sheet-body > *, .city-group, .city-group > .results { min-width: 0; }
+.sheet { max-width: 100%; }

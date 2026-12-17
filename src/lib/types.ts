@@ -15,6 +15,8 @@ export type FareOption = {
   /** Destination city and country when the airport isn't in our list (Google explore results). */
   destCity?: string;
   destCountry?: string;
+  /** Picture of the destination (Google explore results). */
+  image?: string;
   /** Live (Google Flights) extras. */
   airlineLogo?: string;
   legs?: Leg[];
