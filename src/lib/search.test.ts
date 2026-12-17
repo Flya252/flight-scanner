@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { multiSearch } from './search';
+import { multiSearch, searchEverywhere } from './search';
 import { InputError } from './types';
 import { fare, fakeProvider } from './testing';
 
@@ -71,5 +71,34 @@ describe('multiSearch limits and exact dates', () => {
         p,
       ),
     ).rejects.toThrow(InputError);
+  });
+});
+
+describe('searchEverywhere', () => {
+  const fares = [
+    fare('BNE', 'SYD', '2027-01-10', 120),
+    fare('BNE', 'SYD', '2027-01-10', 90, { id: 'cheap-syd' }),
+    fare('OOL', 'MEL', '2027-01-10', 70),
+    fare('BNE', 'OOL', '2027-01-10', 50),
+    fare('BNE', 'DPS', '2027-02-20', 200),
+  ];
+
+  it('keeps the cheapest fare per destination for the chosen date, origin-only lookups', async () => {
+    const { p, calls } = fakeProvider(fares);
+    const r = await searchEverywhere({ origins: ['BNE', 'OOL'], departDate: '2027-01-10' }, p);
+    expect(r.results.map((f) => [f.destination, f.price])).toEqual([['MEL', 70], ['SYD', 90]]);
+    expect(calls.every((c) => c.destination === undefined)).toBe(true);
+  });
+
+  it('uses whole months when flexible and filters to the window', async () => {
+    const { p, calls } = fakeProvider(fares);
+    const r = await searchEverywhere({ origins: ['BNE'], departDate: '2027-01-30', flexDays: 3 }, p);
+    expect(calls.map((c) => c.departMonthOrDate)).toEqual(['2027-01', '2027-02']);
+    expect(r.results).toEqual([]);
+  });
+
+  it('rejects bad dates', async () => {
+    const { p } = fakeProvider(fares);
+    await expect(searchEverywhere({ origins: ['BNE'], departDate: 'soon' }, p)).rejects.toBeInstanceOf(InputError);
   });
 });

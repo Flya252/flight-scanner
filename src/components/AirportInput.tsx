@@ -1,7 +1,12 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 
+import { Icon } from './Icon';
+
 type Suggestion = { iata: string; name: string; city: string; country: string };
+
+/** Special value for "fly anywhere" (matches the search API's `to=everywhere`). */
+export const EVERYWHERE = 'everywhere';
 
 export function AirportInput({
   label,
@@ -9,12 +14,14 @@ export function AirportInput({
   onChange,
   max = 4,
   placeholder = 'City or code',
+  allowEverywhere = false,
 }: {
   label: string;
   value: string[];
   onChange: (v: string[]) => void;
   max?: number;
   placeholder?: string;
+  allowEverywhere?: boolean;
 }) {
   const [text, setText] = useState('');
   const [items, setItems] = useState<Suggestion[]>([]);
@@ -50,7 +57,15 @@ export function AirportInput({
     return () => document.removeEventListener('mousedown', close);
   }, []);
 
+  const isEverywhere = value.length === 1 && value[0] === EVERYWHERE;
   const visible = text.trim().length >= 2 ? items : [];
+  const offerEverywhere = allowEverywhere && !value.length && (!text.trim() || 'everywhere'.startsWith(text.trim().toLowerCase()));
+  const pickEverywhere = () => {
+    onChange([EVERYWHERE]);
+    setText('');
+    setItems([]);
+    setOpen(false);
+  };
   const add = (code: string) => {
     const c = code.toUpperCase();
     if (!/^[A-Z]{3}$/.test(c) || value.includes(c) || value.length >= max) return;
@@ -64,6 +79,7 @@ export function AirportInput({
     if (e.key === 'ArrowDown') { e.preventDefault(); setHi((h) => Math.min(h + 1, items.length - 1)); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setHi((h) => Math.max(h - 1, 0)); }
     else if (e.key === 'Enter' || e.key === ',' || e.key === 'Tab') {
+      if (offerEverywhere && open && text.trim() && !visible.length) { e.preventDefault(); pickEverywhere(); return; }
       const pick = open && visible[hi] ? visible[hi].iata : text.trim();
       if (pick) {
         if (e.key !== 'Tab') e.preventDefault();
@@ -78,24 +94,31 @@ export function AirportInput({
       <span>{label}</span>
       <div className="chips" ref={boxRef}>
         {value.map((c) => (
-          <span className="chip" key={c}>
-            {c}
+          <span className={`chip${c === EVERYWHERE ? ' everywhere' : ''}`} key={c}>
+            {c === EVERYWHERE ? <><Icon name="globe" size={14} />Everywhere</> : c}
             <button type="button" aria-label={`Remove ${c}`} onClick={() => onChange(value.filter((v) => v !== c))}>
               ×
             </button>
           </span>
         ))}
-        {value.length < max && (
+        {value.length < max && !isEverywhere && (
           <input
             value={text}
             placeholder={value.length ? 'Add another' : placeholder}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={onKey}
-            onFocus={() => items.length && setOpen(true)}
+            onFocus={() => (items.length || offerEverywhere) && setOpen(true)}
+            onClick={() => offerEverywhere && setOpen(true)}
           />
         )}
-        {open && visible.length > 0 && (
+        {open && (visible.length > 0 || offerEverywhere) && (
           <div className="suggest" role="listbox">
+            {offerEverywhere && (
+              <button type="button" className="suggest-everywhere" onMouseDown={(e) => { e.preventDefault(); pickEverywhere(); }}>
+                <Icon name="globe" size={18} />
+                <span><strong>Everywhere</strong><span className="muted small">Cheapest places to fly on your dates</span></span>
+              </button>
+            )}
             {visible.map((s, i) => (
               <button
                 type="button"

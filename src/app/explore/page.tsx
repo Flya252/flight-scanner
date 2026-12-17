@@ -8,6 +8,19 @@ import type { FareOption, PairError } from '@/lib/types';
 import type { Place } from '@/lib/airports';
 import { airlineName } from '@/lib/airlines';
 import { fmtDate, money, stopsLabel } from '@/lib/format';
+import { PageHero, Skeleton, EmptyState } from '@/components/PageHero';
+import { Icon } from '@/components/Icon';
+
+const TINTS = [
+  ['#0ea5e9', '#2563eb'], ['#f97316', '#db2777'], ['#10b981', '#0891b2'], ['#8b5cf6', '#4f46e5'],
+  ['#f59e0b', '#ea580c'], ['#06b6d4', '#0d9488'], ['#ec4899', '#9333ea'], ['#22c55e', '#15803d'],
+];
+const tint = (code: string) => {
+  let h = 0;
+  for (const ch of code) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const [a, b] = TINTS[h % TINTS.length];
+  return `linear-gradient(135deg, ${a}, ${b})`;
+};
 
 type Dest = { destination: string; cheapest: FareOption; fareCount: number };
 type Resp = { destinations: Dest[]; errors: PairError[]; places: Record<string, Place>; demo: boolean };
@@ -42,63 +55,80 @@ function ExplorePage() {
 
   return (
     <>
-      <h1>Explore</h1>
-      <p className="subtitle">Everywhere you can fly from your airports, cheapest first.</p>
-      <form className="card stack" onSubmit={submit}>
-        <div className="row">
-          <AirportInput label="From" value={from} onChange={setFrom} />
-          <div className="field">
-            <span>Next</span>
-            <div className="seg">
-              {WINDOWS.map((w) => (
-                <button type="button" key={w} className={days === w ? 'on' : ''} onClick={() => setDays(w)}>{w} days</button>
-              ))}
+      <PageHero title="Explore anywhere" subtitle="Every place you can fly from your airports, cheapest first.">
+        <form className="card search-card" onSubmit={submit}>
+          <div className="form-grid explore">
+            <AirportInput label="From" value={from} onChange={setFrom} />
+            <div className="field">
+              <span>Travel in the next</span>
+              <div className="seg" role="group" aria-label="Time window">
+                {WINDOWS.map((w) => (
+                  <button type="button" key={w} className={days === w ? 'on' : ''} aria-pressed={days === w} onClick={() => setDays(w)}>{w} days</button>
+                ))}
+              </div>
+            </div>
+            <div className="field form-submit">
+              <label className="check"><input type="checkbox" checked={direct} onChange={(e) => setDirect(e.target.checked)} /> Direct only</label>
+              <button className="primary" disabled={loading}><Icon name="globe" size={18} />{loading ? 'Exploring…' : 'Explore'}</button>
             </div>
           </div>
-          <label className="check"><input type="checkbox" checked={direct} onChange={(e) => setDirect(e.target.checked)} /> Direct only</label>
-          <button className="primary" disabled={loading}>{loading ? 'Exploring…' : 'Explore'}</button>
-        </div>
-      </form>
+        </form>
+      </PageHero>
 
-      {error && <p className="error" style={{ marginTop: 16 }}>{error}</p>}
-      {data?.demo && <p className="banner" style={{ marginTop: 16 }}>Demo data: these prices are made up until the Travelpayouts key is added.</p>}
+      <div className="container page-body">
+        {error && <p className="alert error-box">{error}</p>}
+        {data?.demo && <p className="alert"><Icon name="info" size={16} />Demo data: these prices are made up until the Travelpayouts key is added.</p>}
+        {data && data.errors.length > 0 && (
+          <p className="alert">Couldn&apos;t load prices from {data.errors.map((e) => e.pair).join(', ')}. Showing the rest.</p>
+        )}
 
-      {data && data.errors.length > 0 && (
-        <p className="banner" style={{ marginTop: 8 }}>Couldn&apos;t load prices from {data.errors.map((e) => e.pair).join(', ')}. Showing the rest.</p>
-      )}
-      {data && (
-        <>
-          <div className="toolbar">
-            <span className="muted">{rows.length} destinations · prices found recently, one way</span>
-            <select value={country} onChange={(e) => setCountry(e.target.value)} aria-label="Country">
-              <option value="">All countries</option>
-              {countries.map((c) => <option key={c}>{c}</option>)}
-            </select>
-          </div>
-          <div className="card" style={{ marginTop: 12, padding: 0, overflowX: 'auto' }}>
-            <table className="list">
-              <thead><tr><th>Destination</th><th>Cheapest date</th><th>Airline</th><th>From</th><th style={{ textAlign: 'right' }}>Price</th><th></th></tr></thead>
-              <tbody>
-                {rows.map(({ destination, cheapest: f }) => {
-                  const date = f.departAt.slice(0, 10);
-                  const search = new URLSearchParams({ from: sp.get('from') ?? f.origin, to: destination, depart: date, flex: '3' });
-                  return (
-                    <tr key={destination}>
-                      <td><strong>{places[destination]?.city ?? destination}</strong> <span className="muted small">{destination} · {places[destination]?.country}</span></td>
-                      <td>{fmtDate(f.departAt)}</td>
-                      <td>{airlineName(f.airline)} <span className="muted small">{stopsLabel(f.stops)}</span></td>
-                      <td>{f.origin}</td>
-                      <td className="num">{money(f.price)}</td>
-                      <td><Link href={`/?${search}`}>See dates →</Link></td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-            {!rows.length && <p className="muted" style={{ padding: 16 }}>No recent prices found for this window.</p>}
-          </div>
-        </>
-      )}
+        {loading && !data && <Skeleton count={6} tall />}
+        {data && (
+          <>
+            <div className="toolbar">
+              <div className="toolbar-count">
+                <strong>{rows.length} destinations</strong>
+                <span className="muted"> · one way, prices found recently</span>
+              </div>
+              <div className="filters">
+                <select className="pill" value={country} onChange={(e) => setCountry(e.target.value)} aria-label="Country">
+                  <option value="">All countries</option>
+                  {countries.map((c) => <option key={c}>{c}</option>)}
+                </select>
+              </div>
+            </div>
+            <div className={`dest-grid${loading ? ' dim' : ''}`}>
+              {rows.map(({ destination, cheapest: f }, i) => {
+                const date = f.departAt.slice(0, 10);
+                const search = new URLSearchParams({ from: sp.get('from') ?? f.origin, to: destination, depart: date, flex: '3' });
+                return (
+                  <Link key={destination} href={`/?${search}`} className="dest">
+                    <div className="dest-top" style={{ background: tint(destination) }}>
+                      <span className="dest-code">{destination}</span>
+                      {i === 0 && !country && <span className="ribbon light">Cheapest</span>}
+                    </div>
+                    <div className="dest-body">
+                      <div className="dest-head">
+                        <div>
+                          <div className="dest-city">{places[destination]?.city ?? destination}</div>
+                          <div className="muted small">{places[destination]?.country ?? ''}</div>
+                        </div>
+                        <div className="dest-price"><span className="muted small">from</span>{money(f.price)}</div>
+                      </div>
+                      <div className="dest-meta small muted">
+                        <span><Icon name="calendar" size={13} />{fmtDate(f.departAt)}</span>
+                        <span>{airlineName(f.airline)} · {stopsLabel(f.stops)} · from {f.origin}</span>
+                      </div>
+                      <span className="dest-cta">See dates <Icon name="arrow" size={15} /></span>
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+            {!rows.length && <EmptyState title="No recent prices found for this window">Try a longer window or turn off Direct only.</EmptyState>}
+          </>
+        )}
+      </div>
     </>
   );
 }

@@ -3,6 +3,8 @@ import type { FareOption, FareProvider, PairError } from './types';
 import { InputError } from './types';
 
 export const MAX_AIRPORTS_PER_SIDE = 4;
+/** Value of the `to` search parameter meaning "anywhere". */
+export const EVERYWHERE = 'everywhere';
 export const MAX_FLEX_DAYS = 3;
 /** Cloudflare's free plan allows 50 outgoing requests per page load; stay under it. */
 export const MAX_LOOKUPS = 40;
@@ -104,4 +106,64 @@ export async function multiSearch(p: SearchParams, provider: FareProvider): Prom
     .sort((a, b) => a.price - b.price);
 
   return { results, errors: [...errors].map(([pair, message]) => ({ pair, message })) };
+}
+
+export type EverywhereParams = Omit<SearchParams, 'destinations'>;
+
+/**
+ * "To: Everywhere": origin-only lookups for the chosen dates, keeping the cheapest
+ * fare to each destination, cheapest first.
+ */
+export async function searchEverywhere(p: EverywhereParams, provider: FareProvider): Promise<SearchResult> {
+  validate({ ...p, destinations: ['ANY'] });
+  const flex = p.flexDays ?? 0;
+  const from = addDays(p.departDate, -flex);
+  const to = addDays(p.departDate, flex);
+  const retFrom = p.returnDate ? addDays(p.returnDate, -flex) : undefined;
+  const retTo = p.returnDate ? addDays(p.returnDate, flex) : undefined;
+
+  const departMonths = flex === 0 ? [p.departDate] : monthsBetween(from, to);
+  const returnMonths: (string | undefined)[] =
+    retFrom && retTo ? (flex === 0 ? [p.returnDate!] : monthsBetween(retFrom, retTo)) : [undefined];
+  const jobs = p.origins.flatMap((o) => departMonths.flatMap((dm) => returnMonths.map((rm) => ({ o, dm, rm }))));
+  if (jobs.length > MAX_LOOKUPS)
+    throw new InputError('That search is too big. Use fewer airports or turn off flexible dates.');
+
+  const errors = new Map<string, string>();
+  const chunks = await mapLimit(jobs, 6, async ({ o, dm, rm }) => {
+    try {
+      return await provider.pricesForDates({
+        origin: o,
+        departMonthOrDate: dm,
+        returnMonthOrDate: rm,
+        oneWay: !rm,
+        direct: p.directOnly,
+        limit: 1000,
+      });
+    } catch (e) {
+      errors.set(`${o}-anywhere`, e instanceof Error ? e.message : String(e));
+      return [];
+    }
+  });
+
+  const origins = new Set(p.origins);
+  const best = new Map<string, FareOption>();
+  for (const f of chunks.flat()) {
+    if (origins.has(f.destination)) continue;
+    const dd = localDate(f.departAt);
+    if (dd < from || dd > to) continue;
+    if (retFrom && retTo) {
+      if (!f.returnAt) continue;
+      const rd = localDate(f.returnAt);
+      if (rd < retFrom || rd > retTo) continue;
+    }
+    if (p.directOnly && f.stops > 0) continue;
+    const cur = best.get(f.destination);
+    if (!cur || f.price < cur.price) best.set(f.destination, f);
+  }
+
+  return {
+    results: [...best.values()].sort((a, b) => a.price - b.price),
+    errors: [...errors].map(([pair, message]) => ({ pair, message })),
+  };
 }

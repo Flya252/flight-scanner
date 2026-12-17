@@ -7,6 +7,8 @@ import { FareSummary, SourceBadge } from '@/components/FareCard';
 import type { FareOption, PairError } from '@/lib/types';
 import type { Place } from '@/lib/airports';
 import { money, plusDays } from '@/lib/format';
+import { PageHero, Skeleton, EmptyState } from '@/components/PageHero';
+import { Icon } from '@/components/Icon';
 
 type Option = { hub: string; leg1: FareOption; leg2: FareOption; nights: number; total: number };
 type Resp = { options: Option[]; hubsSearched: string[]; errors: PairError[]; places: Record<string, Place>; demo: boolean };
@@ -43,69 +45,90 @@ function StopoverPage() {
 
   return (
     <>
-      <h1>Stopover finder</h1>
-      <p className="subtitle">Keep your travel dates, add a cheap stop somewhere nice on the way.</p>
-      <form className="card stack" onSubmit={submit}>
-        <div className="row">
-          <AirportInput label="From" value={from} onChange={setFrom} max={1} />
-          <AirportInput label="To" value={to} onChange={setTo} max={1} />
-        </div>
-        <div className="row">
-          <label className="field"><span>Leave</span><input type="date" value={depart} onChange={(e) => setDepart(e.target.value)} required /></label>
-          <label className="field"><span>Arrive by</span><input type="date" value={arriveBy} min={depart} onChange={(e) => setArriveBy(e.target.value)} required /></label>
-          <label className="field"><span>Flexible</span>
-            <select value={flex} onChange={(e) => setFlex(Number(e.target.value))}>
-              {[0, 1, 2, 3, 5, 7].map((n) => <option key={n} value={n}>{n ? `± ${n} days` : 'Exact dates'}</option>)}
-            </select>
-          </label>
-          <label className="field"><span>Stop for (nights)</span>
-            <div className="row" style={{ gap: 6, flexWrap: 'nowrap', alignItems: 'center' }}>
-              <input type="number" min={1} max={30} value={minNights} onChange={(e) => setMin(Number(e.target.value))} style={{ width: 70 }} />
-              <span className="muted">to</span>
-              <input type="number" min={1} max={30} value={maxNights} onChange={(e) => setMax(Number(e.target.value))} style={{ width: 70 }} />
-            </div>
-          </label>
-          <button className="primary" disabled={loading}>{loading ? 'Finding…' : 'Find stopovers'}</button>
-        </div>
-      </form>
-
-      {error && <p className="error" style={{ marginTop: 16 }}>{error}</p>}
-      {data?.demo && <p className="banner" style={{ marginTop: 16 }}>Demo data: these prices are made up until the Travelpayouts key is added.</p>}
-      {data && data.errors.length > 0 && (
-        <p className="banner" style={{ marginTop: 8 }}>Some routes didn&apos;t load ({data.errors.map((e) => e.pair).join(', ')}), so results may be incomplete.</p>
-      )}
-      {data && (
-        <p className="banner" style={{ marginTop: 8 }}>
-          These are two separate tickets. If your first flight is late, the second airline won&apos;t rebook you, so leave a buffer.
-          Prices were found recently and may change.
-        </p>
-      )}
-
-      <div className="results">
-        {data?.options.map((o) => (
-          <div className="card stack" key={o.hub}>
-            <div className="hub-title">
-              <h2>{city(o.hub)} <span className="muted small">{o.hub} · {places[o.hub]?.country} · {o.nights} nights</span></h2>
-              <div className="price" style={{ fontSize: '1.35rem', fontWeight: 700 }}>{money(o.total)}</div>
-            </div>
-            <div className="legs">
-              {[o.leg1, o.leg2].map((leg, i) => (
-                <div className="leg stack" key={i} style={{ gap: 6 }}>
-                  <FareSummary f={leg} places={places} />
-                  <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span><strong>{money(leg.price)}</strong> <SourceBadge f={leg} /></span>
-                    <a className="book" href={leg.bookingUrl} target="_blank" rel="noopener sponsored">View deal</a>
-                  </div>
-                </div>
-              ))}
+      <PageHero title="Find a stopover" subtitle="Keep your travel dates and add a cheap few nights somewhere nice on the way.">
+        <form className="card search-card" onSubmit={submit}>
+          <div className="form-grid two">
+            <AirportInput label="From" value={from} onChange={setFrom} max={1} />
+            <AirportInput label="To" value={to} onChange={setTo} max={1} placeholder="City or code, e.g. LHR" />
+          </div>
+          <div className="form-grid four">
+            <label className="field"><span>Leave</span><input type="date" value={depart} onChange={(e) => setDepart(e.target.value)} required /></label>
+            <label className="field"><span>Arrive by</span><input type="date" value={arriveBy} min={depart} onChange={(e) => setArriveBy(e.target.value)} required /></label>
+            <label className="field"><span>Flexible</span>
+              <select value={flex} onChange={(e) => setFlex(Number(e.target.value))}>
+                {[0, 1, 2, 3, 5, 7].map((n) => <option key={n} value={n}>{n ? `± ${n} days` : 'Exact dates'}</option>)}
+              </select>
+            </label>
+            <div className="field"><span>Stop for (nights)</span>
+              <div className="nights">
+                <input type="number" min={1} max={30} value={minNights} onChange={(e) => setMin(Number(e.target.value))} aria-label="Fewest nights" />
+                <span className="muted">to</span>
+                <input type="number" min={1} max={30} value={maxNights} onChange={(e) => setMax(Number(e.target.value))} aria-label="Most nights" />
+              </div>
             </div>
           </div>
-        ))}
-        {data && !data.options.length && (
-          <p className="muted">
-            No stopover combos found in recent prices ({data.hubsSearched.length} stopover cities checked). Try more flexible dates or a wider range of nights.
+          <div className="form-actions">
+            <button className="primary" disabled={loading}><Icon name="pin" size={18} />{loading ? 'Finding…' : 'Find stopovers'}</button>
+          </div>
+        </form>
+      </PageHero>
+
+      <div className="container page-body">
+        {error && <p className="alert error-box">{error}</p>}
+        {data?.demo && <p className="alert"><Icon name="info" size={16} />Demo data: these prices are made up until the Travelpayouts key is added.</p>}
+        {data && data.errors.length > 0 && (
+          <p className="alert">Some routes didn&apos;t load ({data.errors.map((e) => e.pair).join(', ')}), so results may be incomplete.</p>
+        )}
+        {data && (
+          <p className="alert warn">
+            <Icon name="info" size={16} />
+            <span>These are two separate tickets. If your first flight is late, the second airline won&apos;t rebook you, so leave a buffer.
+            Prices were found recently and may change.</span>
           </p>
         )}
+
+        {loading && !data && <Skeleton count={3} tall />}
+        <div className={`results${loading ? ' dim' : ''}`}>
+          {data?.options.map((o, i) => (
+            <div className={`card stop${i === 0 ? ' best' : ''}`} key={o.hub}>
+              {i === 0 && data.options.length > 1 && <span className="ribbon">Best value</span>}
+              <div className="stop-head">
+                <div>
+                  <h2>{city(o.hub)}</h2>
+                  <div className="muted small">{places[o.hub]?.country} · {o.nights} {o.nights === 1 ? 'night' : 'nights'} there</div>
+                </div>
+                <div className="price-block">
+                  <div className="price">{money(o.total)}</div>
+                  <span className="muted small">total, both flights</span>
+                </div>
+              </div>
+              <div className="stop-route" aria-hidden="true">
+                <span className="code">{o.leg1.origin}</span>
+                <span className="line"><Icon name="plane" size={14} className="line-plane" /></span>
+                <span className="code hub">{o.hub}<small>{o.nights}n</small></span>
+                <span className="line"><Icon name="plane" size={14} className="line-plane" /></span>
+                <span className="code">{o.leg2.destination}</span>
+              </div>
+              <div className="legs">
+                {[o.leg1, o.leg2].map((leg, j) => (
+                  <div className="leg" key={j}>
+                    <div className="leg-label small">Flight {j + 1}</div>
+                    <FareSummary f={leg} places={places} />
+                    <div className="leg-foot">
+                      <span className="leg-price">{money(leg.price)} <SourceBadge f={leg} /></span>
+                      <a className="book" href={leg.bookingUrl} target="_blank" rel="noopener sponsored">View deal <Icon name="arrow" size={16} /></a>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+          {data && !data.options.length && (
+            <EmptyState title="No stopover combos found">
+              We checked {data.hubsSearched.length} stopover cities. Try more flexible dates or a wider range of nights.
+            </EmptyState>
+          )}
+        </div>
       </div>
     </>
   );

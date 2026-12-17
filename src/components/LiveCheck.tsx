@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import type { FareOption } from '@/lib/types';
 import { getJson } from '@/lib/format';
+import { Icon } from './Icon';
 
 /** Shared state for SerpApi quota: fetched once per page. */
 export function useLiveQuota() {
@@ -58,8 +59,9 @@ export function LiveCheckButton({
   };
 
   return (
-    <span className="stack" style={{ gap: 2, alignItems: 'flex-end' }}>
-      <button type="button" onClick={run} disabled={disabled} title={title}>
+    <span className="live-wrap">
+      <button type="button" className="live-btn" onClick={run} disabled={disabled} title={title}>
+        <Icon name="bolt" size={15} />
         {busy ? 'Checking…' : 'Check live price'}
       </button>
       {err && <span className="error small">{err}</span>}
