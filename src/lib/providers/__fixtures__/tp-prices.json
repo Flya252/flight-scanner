@@ -1,0 +1,36 @@
+{
+  "success": true,
+  "currency": "aud",
+  "data": [
+    {
+      "origin": "BNE",
+      "destination": "SYD",
+      "origin_airport": "BNE",
+      "destination_airport": "SYD",
+      "price": 89,
+      "airline": "JQ",
+      "flight_number": "811",
+      "departure_at": "2027-01-10T06:00:00+10:00",
+      "return_at": "",
+      "transfers": 0,
+      "return_transfers": 0,
+      "duration": 95,
+      "duration_to": 95,
+      "duration_back": 0,
+      "link": "/search/BNE1001SYD1?t=JQ17840000001784005700000095BNESYD_abc&search_date=17122026&expected_price_uuid=x&expected_price_currency=aud"
+    },
+    {
+      "origin": "LON",
+      "destination": "BKK",
+      "origin_airport": "LHR",
+      "destination_airport": "BKK",
+      "price": 640,
+      "airline": "TG",
+      "flight_number": 917,
+      "departure_at": "2027-01-12T21:00:00+00:00",
+      "transfers": 1,
+      "duration": 820,
+      "link": "/search/LON1201BKK1"
+    }
+  ]
+}
