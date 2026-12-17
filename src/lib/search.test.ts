@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest';
 import { multiSearch } from './search';
-import type { FareOption, FareProvider, FareQuery } from './types';
 import { InputError } from './types';
 import { fare, fakeProvider } from './testing';
 
