@@ -8,6 +8,8 @@
     "directory": ".open-next/assets",
     "binding": "ASSETS"
   },
+  // Saved search answers, so repeats within 6 hours don't use a SerpApi search.
+  "kv_namespaces": [{ "binding": "CACHE", "id": "5e111ab37103452eb02957ae159aab26" }],
   "services": [
     // Self-reference service binding, must match the worker name.
     { "binding": "WORKER_SELF_REFERENCE", "service": "flight-scanner" }

@@ -59,17 +59,26 @@ describe('searchEverywhere', () => {
 });
 
 describe('exploreWindow', () => {
-  it('checks 5 dates across longer windows and keeps only trips inside it', async () => {
+  it('checks 3 dates across a window by default (quick) and keeps only trips inside it', async () => {
     const { g, calls } = fakeGoogle({ explore: () => [hit('SYD', 100, '2027-01-20'), hit('PER', 90, '2027-02-15')] });
     const r = await exploreWindow({ origins: ['BNE'], days: 30, today }, g);
-    expect(calls.explore.map((c) => c.outboundDate)).toEqual(['2027-01-02', '2027-01-08', '2027-01-14', '2027-01-20', '2027-01-26']);
+    expect(calls.explore.map((c) => c.outboundDate)).toEqual(['2027-01-06', '2027-01-16', '2027-01-26']);
     expect(r.map((d) => d.destination)).toEqual(['SYD']);
   });
 
-  it('asks about each day for short windows', async () => {
+  it('checks 7 dates when thorough', async () => {
+    const { g, calls } = fakeGoogle();
+    await exploreWindow({ origins: ['BNE'], days: 30, today, depth: 'thorough' }, g);
+    expect(calls.explore).toHaveLength(7);
+  });
+
+  it('asks about each day for windows no longer than the number of dates', async () => {
     const a = fakeGoogle();
     await exploreWindow({ origins: ['BNE'], days: 3, today }, a.g);
     expect(a.calls.explore.map((c) => c.outboundDate)).toEqual(['2027-01-01', '2027-01-02', '2027-01-03']);
+    const b = fakeGoogle();
+    await exploreWindow({ origins: ['BNE'], days: 5, today }, b.g);
+    expect(b.calls.explore).toHaveLength(3);
     await expect(exploreWindow({ origins: ['BNE'], days: 0, today }, a.g)).rejects.toBeInstanceOf(InputError);
   });
 
@@ -119,5 +128,23 @@ describe('findStopovers fallback', () => {
     expect(calls.flights.length).toBeGreaterThan(0);
     expect(r.options.length).toBeGreaterThan(0);
     expect(r.options[0].total).toBe(200);
+  });
+});
+
+describe('cachedGoogle shared store', () => {
+  it('reuses an answer saved by an earlier server, and stops after the time limit', async () => {
+    const saved = new Map<string, string>();
+    const shared = { get: async (k: string) => saved.get(k) ?? null, put: async (k: string, v: string) => void saved.set(k, v) };
+    let t = 0;
+    const a = fakeGoogle({ flights: () => [fare('BNE', 'SYD', '2027-02-01', 99)] });
+    await cachedGoogle(a.g, 6 * 3600_000, () => t, shared).flights({ origins: ['BNE'], destination: 'SYD', departDate: '2027-02-01' });
+    const b = fakeGoogle();
+    t = 5 * 3600_000;
+    const r = await cachedGoogle(b.g, 6 * 3600_000, () => t, shared).flights({ origins: ['BNE'], destination: 'SYD', departDate: '2027-02-01' });
+    expect(r[0].price).toBe(99);
+    expect(b.calls.flights).toHaveLength(0);
+    t = 7 * 3600_000;
+    await cachedGoogle(b.g, 6 * 3600_000, () => t, shared).flights({ origins: ['BNE'], destination: 'SYD', departDate: '2027-02-01' });
+    expect(b.calls.flights).toHaveLength(1);
   });
 });

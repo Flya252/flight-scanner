@@ -3,7 +3,7 @@ import { airportsOf, distanceKm, getAirport, getCity } from './airports';
 import { addDays, daysBetween, isIsoDate } from './dates';
 import type { ExploreHit, ExploreParams, LiveParams } from './providers/serpapi';
 import { googleFlightsLink } from './providers/serpapi';
-import { exploreAsks, MAX_EXPLORE_DAYS } from './exploreWindow';
+import { exploreAsks, MAX_EXPLORE_DAYS, type ExploreDepth } from './exploreWindow';
 import type { FareOption } from './types';
 import { InputError } from './types';
 
@@ -27,13 +27,42 @@ export const MAX_FLEX_DAYS = 1;
 /** Google Flights takes a handful of airports per side. */
 const MAX_PER_SIDE = 7;
 
-/** Same request within 30 minutes reuses the answer, so reloads don't use up searches. */
-export function cachedGoogle(g: Google, ttlMs = 30 * 60 * 1000, now: () => number = Date.now): Google {
+/** Somewhere to keep answers between visits (Cloudflare KV in production). */
+export type SharedStore = {
+  get(key: string): Promise<string | null>;
+  put(key: string, value: string, ttlSeconds: number): Promise<void>;
+};
+
+/** How long a search's answer is reused, so repeats don't use up searches. */
+export const CACHE_HOURS = 6;
+
+async function hashKey(s: string): Promise<string> {
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
+  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/**
+ * Same request within the time limit reuses the answer: first from this server's memory, then from
+ * the shared store, which survives restarts. Failed searches are never kept.
+ */
+export function cachedGoogle(g: Google, ttlMs = CACHE_HOURS * 3600_000, now: () => number = Date.now, shared?: SharedStore): Google {
   const store = new Map<string, { at: number; value: Promise<unknown> }>();
+  const fromShared = async <T>(key: string, run: () => Promise<T>): Promise<T> => {
+    if (!shared) return run();
+    const k = `v1:${await hashKey(key)}`;
+    const saved = await shared.get(k).catch(() => null);
+    if (saved) {
+      const { at, value } = JSON.parse(saved) as { at: number; value: T };
+      if (now() - at <= ttlMs) return value;
+    }
+    const value = await run();
+    await shared.put(k, JSON.stringify({ at: now(), value }), Math.max(60, Math.round(ttlMs / 1000))).catch(() => {});
+    return value;
+  };
   const memo = <T>(key: string, run: () => Promise<T>): Promise<T> => {
     const hit = store.get(key);
     if (hit && now() - hit.at <= ttlMs) return hit.value as Promise<T>;
-    const value = run();
+    const value = fromShared(key, run);
     store.set(key, { at: now(), value });
     if (store.size > 300) store.delete(store.keys().next().value!);
     value.catch(() => store.delete(key));
@@ -172,14 +201,14 @@ export type ExploreDestination = { destination: string; cheapest: FareOption; fa
 
 /** Explore page: Google's cheapest one-way trips from each origin within the next `days` days (1-180). */
 export async function exploreWindow(
-  p: { origins: string[]; days: number; today: string; directOnly?: boolean },
+  p: { origins: string[]; days: number; today: string; directOnly?: boolean; depth?: ExploreDepth },
   g: Google,
 ): Promise<ExploreDestination[]> {
   checkAirports(p.origins, 'From');
   if (!Number.isInteger(p.days) || p.days < 1 || p.days > MAX_EXPLORE_DAYS) throw new InputError(`Pick between 1 and ${MAX_EXPLORE_DAYS} days.`);
   await needSearches(g);
   const end = addDays(p.today, p.days);
-  const asks = exploreAsks(p.days, p.today);
+  const asks = exploreAsks(p.days, p.today, p.depth);
   const lists = await Promise.all(
     p.origins.flatMap((o) => asks.map(async (a) => (await g.explore({ origin: airportsOf(o).join(','), ...a })).map((h) => hitToFare(h, o)))),
   );

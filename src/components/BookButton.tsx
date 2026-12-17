@@ -67,9 +67,11 @@ export function BookButton({ f }: { f: FareOption }) {
         if (win) win.location.href = f.bookingUrl;
         setNote('No direct seller, opened Google Flights');
       }
-    } catch (e) {
-      win?.close();
-      setNote((e as Error).message);
+    } catch {
+      // The deal may have expired since the search; show it on Google Flights instead.
+      if (win) win.location.href = f.bookingUrl;
+      else window.open(f.bookingUrl, '_blank', 'noopener');
+      setNote('Opened Google Flights');
     } finally {
       setBusy(false);
     }

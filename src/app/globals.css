@@ -603,3 +603,12 @@ button.book:disabled { opacity: 0.7; cursor: progress; }
 .dest-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .dest-top > :not(.dest-img) { position: relative; z-index: 1; }
 .dest-top .dest-code { text-shadow: 0 1px 6px rgba(0, 0, 0, 0.5); }
+
+/* Explore: Quick / Thorough */
+.depth { display: inline-flex; gap: 6px; margin-top: 8px; }
+.depth button {
+  display: inline-flex; align-items: baseline; gap: 6px; min-height: 36px; padding: 6px 12px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--card); color: var(--muted); font: inherit; font-weight: 600; font-size: 0.85rem; cursor: pointer;
+}
+.depth button small { font-weight: 500; opacity: 0.8; }
+.depth button.on { border-color: var(--brand); color: var(--brand); background: color-mix(in srgb, var(--brand) 8%, var(--card)); }

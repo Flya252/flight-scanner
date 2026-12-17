@@ -12,7 +12,7 @@ import { airlineName } from '@/lib/airlines';
 import { fmtDate, money, stopsLabel } from '@/lib/format';
 import { PageHero, Skeleton, EmptyState } from '@/components/PageHero';
 import { Icon } from '@/components/Icon';
-import { exploreAsks, MAX_EXPLORE_DAYS } from '@/lib/exploreWindow';
+import { EXPLORE_DATES, exploreAsks, MAX_EXPLORE_DAYS, type ExploreDepth } from '@/lib/exploreWindow';
 import { todayIso } from '@/lib/dates';
 
 const TINTS = [
@@ -37,6 +37,7 @@ function ExplorePage() {
   const [days, setDays] = useState<number>(Number(sp.get('days') ?? 30));
   const [custom, setCustom] = useState(WINDOWS.includes(Number(sp.get('days') ?? 30) as never) ? '' : String(sp.get('days')));
   const [direct, setDirect] = useState(sp.get('direct') === '1');
+  const [depth, setDepth] = useState<ExploreDepth>(sp.get('depth') === 'thorough' ? 'thorough' : 'quick');
   const [country, setCountry] = useState('');
   const [formError, setError] = useState<string | null>(null);
 
@@ -53,6 +54,7 @@ function ExplorePage() {
     setError(null);
     const p = new URLSearchParams({ from: from.join(','), days: String(days) });
     if (direct) p.set('direct', '1');
+    if (depth === 'thorough') p.set('depth', 'thorough');
     router.push(`/explore?${p}`);
   };
 
@@ -79,8 +81,19 @@ function ExplorePage() {
                   {custom && <span>days</span>}
                 </label>
               </div>
-              {from.length > 0 && days >= 1 && days <= MAX_EXPLORE_DAYS && (
-                <small className="muted field-hint">Uses {from.length * exploreAsks(days, todayIso()).length} of your free searches</small>
+              <div className="depth" role="group" aria-label="How many dates to check">
+                {(['quick', 'thorough'] as const).map((d) => (
+                  <button type="button" key={d} className={depth === d ? 'on' : ''} aria-pressed={depth === d} onClick={() => setDepth(d)}>
+                    {d === 'quick' ? 'Quick' : 'Thorough'}
+                    <small>{d === 'quick' ? `${EXPLORE_DATES.quick} dates` : `${EXPLORE_DATES.thorough} dates`}</small>
+                  </button>
+                ))}
+              </div>
+              {days >= 1 && days <= MAX_EXPLORE_DAYS && (
+                <small className="muted field-hint">
+                  Checks {exploreAsks(days, todayIso(), depth).length === days ? 'every day' : `${exploreAsks(days, todayIso(), depth).length} dates spread across the ${days} days`}.
+                  {' '}Uses {Math.max(1, from.length) * exploreAsks(days, todayIso(), depth).length} of your free searches.
+                </small>
               )}
             </div>
             <ToggleField label="Direct only" checked={direct} onChange={setDirect} />

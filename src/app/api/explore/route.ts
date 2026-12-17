@@ -10,7 +10,7 @@ export async function GET(req: NextRequest) {
   try {
     const sp = req.nextUrl.searchParams;
     const destinations = await exploreWindow(
-      { origins: parseAirportList(str(sp, 'from')!), days: int(sp, 'days', 30), today: todayIn('Australia/Brisbane'), directOnly: bool(sp, 'direct') },
+      { origins: parseAirportList(str(sp, 'from')!), days: int(sp, 'days', 30), today: todayIn('Australia/Brisbane'), directOnly: bool(sp, 'direct'), depth: sp.get('depth') === 'thorough' ? 'thorough' : 'quick' },
       getGoogle(),
     );
     return Response.json({ destinations, errors: [], places: placesFor(destinations.flatMap((d) => [d.destination, d.cheapest.origin])) });
