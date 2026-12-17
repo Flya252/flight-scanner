@@ -63,7 +63,7 @@
 
 ### Task 5: Stopover finder
 **Files:** `src/data/hubs.ts` (list of hub IATA codes: SIN, KUL, BKK, DPS, CGK, MNL, HKG, TPE, ICN, NRT, HND, KIX, PEK, PVG, CAN, DXB, DOH, AUH, IST, DEL, BOM, CMB, MLE, NAN, AKL, HNL, LAX, SFO, YVR, JNB), `src/lib/stopover.ts`, test.
-**Produces:** `findStopovers(p: { origin: string; destination: string; departDate: string; arriveBy: string; flexDays: number; minNights: number; maxNights: number }, provider, hubs = HUBS): Promise<{ options: StopoverOption[]; errors }>`; `type StopoverOption = { hub: string; leg1: FareOption; leg2: FareOption; nights: number; total: number }`; `candidateHubs(origin, destination, hubs, maxDetour = 1.35): string[]`.
+**Produces:** `findStopovers(p: { origin: string; destination: string; departDate: string; arriveBy: string; flexDays: number; minNights: number; maxNights: number }, provider, hubs = HUBS): Promise<{ options: StopoverOption[]; errors }>`; `type StopoverOption = { hub: string; leg1: FareOption; leg2: FareOption; nights: number; total: number }`; `candidateHubs(origin, destination, hubs, maxDetour = 1.2): string[]`.
 - candidateHubs: keep hubs ≠ origin/destination with `(d(o,h)+d(h,d))/d(o,d) <= maxDetour`.
 - Leg1 departs in [departDate−flex, departDate+flex]; leg2 departs ≥ leg1 date + minNights and ≤ leg1 date + maxNights, and leg2 date ≤ arriveBy + flex (date-level; leg1 arrival assumed same/next day, nights counted from leg1 departure date + 1 if durationMin pushes past midnight is out of scope: use departure dates). Best (cheapest total) option per hub; sort by total; return top 15.
 - Validation → InputError: origin==destination, arriveBy < departDate, minNights > maxNights, flexDays > 7.
