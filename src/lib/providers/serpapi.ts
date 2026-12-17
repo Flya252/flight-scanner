@@ -165,10 +165,14 @@ export type ExploreParams = {
   outboundDate: string;
   /** Omit for one-way: we then ask for a return a week later and mark the hits as return prices. */
   returnDate?: string;
+  /** How many times to ask when Google answers empty (default EXPLORE_ATTEMPTS). */
+  tries?: number;
 };
 
 /** Days until the assumed return when explore is used for a one-way trip. */
 export const EXPLORE_ASSUMED_STAY = 7;
+/** Tries per explore request when Google answers empty (each try uses a search). */
+export const EXPLORE_ATTEMPTS = 3;
 
 /** One cheapest flight per destination, from Google Travel Explore. */
 export type ExploreHit = {
@@ -220,11 +224,18 @@ type ExploreDest = {
 };
 
 export async function exploreDestinations(p: ExploreParams, apiKey: string, fetchFn: typeof fetch = fetch): Promise<ExploreHit[]> {
-  const res = await fetchFn(buildExploreUrl(p, apiKey));
-  const body = (await res.json().catch(() => ({}))) as { error?: string; destinations?: ExploreDest[] };
-  if (body.error && NO_RESULTS.test(body.error)) return [];
-  if (!res.ok || body.error)
-    throw new ProviderError(`Google explore search failed: ${body.error ?? `HTTP ${res.status}`}`);
+  // Google's explore answers "empty" for about half of identical requests (Dec 2026), so try again
+  // a couple of times, skipping SerpApi's saved copy of the empty answer.
+  let body: { error?: string; destinations?: ExploreDest[] } = {};
+  for (let attempt = 0; attempt < (p.tries ?? EXPLORE_ATTEMPTS); attempt++) {
+    const url = new URL(buildExploreUrl(p, apiKey));
+    if (attempt > 0) url.searchParams.set('no_cache', 'true');
+    const res = await fetchFn(url.toString());
+    body = (await res.json().catch(() => ({}))) as typeof body;
+    if (body.error && NO_RESULTS.test(body.error)) continue;
+    if (!res.ok || body.error) throw new ProviderError(`Google explore search failed: ${body.error ?? `HTTP ${res.status}`}`);
+    break;
+  }
   return (body.destinations ?? [])
     .filter((d) => d.destination_airport?.code && typeof d.flight_price === 'number' && d.start_date)
     .map((d) => ({

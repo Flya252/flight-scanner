@@ -110,7 +110,7 @@ describe('findStopovers', () => {
 
 describe('cachedGoogle', () => {
   it('reuses the same search within the time limit', async () => {
-    const { g, calls } = fakeGoogle({ explore: () => [] });
+    const { g, calls } = fakeGoogle({ explore: () => [hit('SYD', 99, '2027-01-05')] });
     let t = 0;
     const c = cachedGoogle(g, 1000, () => t);
     await c.explore({ origin: 'BNE', outboundDate: '2027-01-05' });

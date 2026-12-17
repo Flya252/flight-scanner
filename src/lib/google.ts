@@ -56,7 +56,9 @@ export function cachedGoogle(g: Google, ttlMs = CACHE_HOURS * 3600_000, now: () 
       if (now() - at <= ttlMs) return value;
     }
     const value = await run();
-    await shared.put(k, JSON.stringify({ at: now(), value }), Math.max(60, Math.round(ttlMs / 1000))).catch(() => {});
+    // Keep only real answers: an empty one may be Google having a bad moment.
+    if (!Array.isArray(value) || value.length)
+      await shared.put(k, JSON.stringify({ at: now(), value }), Math.max(60, Math.round(ttlMs / 1000))).catch(() => {});
     return value;
   };
   const memo = <T>(key: string, run: () => Promise<T>): Promise<T> => {
@@ -65,7 +67,7 @@ export function cachedGoogle(g: Google, ttlMs = CACHE_HOURS * 3600_000, now: () 
     const value = fromShared(key, run);
     store.set(key, { at: now(), value });
     if (store.size > 300) store.delete(store.keys().next().value!);
-    value.catch(() => store.delete(key));
+    value.then((v) => Array.isArray(v) && !v.length && store.delete(key), () => store.delete(key));
     return value;
   };
   return {
@@ -210,7 +212,7 @@ export async function exploreWindow(
   const end = addDays(p.today, p.days);
   const asks = exploreAsks(p.days, p.today, p.depth);
   const lists = await Promise.all(
-    p.origins.flatMap((o) => asks.map(async (a) => (await g.explore({ origin: airportsOf(o).join(','), ...a })).map((h) => hitToFare(h, o)))),
+    p.origins.flatMap((o) => asks.map(async (a) => (await g.explore({ origin: airportsOf(o).join(','), ...a, tries: 2 })).map((h) => hitToFare(h, o)))),
   );
   const inWindow = lists.flat().filter((f) => f.departAt.slice(0, 10) >= p.today && f.departAt.slice(0, 10) <= end);
   return cheapestPerDestination(inWindow, p.origins, p.directOnly).map((f) => ({ destination: f.destination, cheapest: f, fareCount: 1 }));
@@ -264,7 +266,7 @@ export async function findStopovers(p: StopoverParams, g: Google): Promise<{ opt
   await needSearches(g);
 
   const hubs = candidateHubs(p.origin, p.destination);
-  const firstLegs = (await g.explore({ origin: airportsOf(p.origin).join(','), outboundDate: p.departDate }))
+  const firstLegs = (await g.explore({ origin: airportsOf(p.origin).join(','), outboundDate: p.departDate, tries: 2 }))
     .map((h) => ({ h, hub: hubFor(h.destination, hubs) }))
     .filter((x): x is { h: ExploreHit; hub: string } => !!x.hub);
   const bestPerHub = new Map<string, ExploreHit>();

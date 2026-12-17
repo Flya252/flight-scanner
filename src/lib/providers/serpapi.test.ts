@@ -95,3 +95,20 @@ describe('googleFlightsLink', () => {
     expect(decodeURIComponent(googleFlightsLink('SYD', 'MEL', '2027-02-01', '2027-02-05'))).toContain('returning 2027-02-05');
   });
 });
+
+describe('exploreDestinations retries', () => {
+  it('asks again (skipping the saved copy) when Google answers empty', async () => {
+    const urls: string[] = [];
+    let n = 0;
+    const f = (async (u: string) => {
+      urls.push(u);
+      n++;
+      const body = n < 2 ? { error: 'Empty results for departure_id: "BNE".' } : { destinations: [{ name: 'Sydney', destination_airport: { code: 'SYD' }, start_date: '2027-02-01', flight_price: 99 }] };
+      return { ok: true, json: async () => body };
+    }) as unknown as typeof fetch;
+    const r = await exploreDestinations({ origin: 'BNE', outboundDate: '2027-02-01' }, 'k', f);
+    expect(r.map((h) => h.destination)).toEqual(['SYD']);
+    expect(urls).toHaveLength(2);
+    expect(new URL(urls[1]).searchParams.get('no_cache')).toBe('true');
+  });
+});
